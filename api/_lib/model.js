@@ -54,4 +54,20 @@ function parseNegociacion(rows) {
   return deals;
 }
 
-module.exports = { parseGastos, parseIngresos, parseNegociacion, trmFrom, num };
+
+// 'Datos equipo'!A3:AB69 -> { keys:[202601,...], all:[n,...], sel:[n,...] } (solo conteos, sin nombres)
+function parseEquipo(rows) {
+  if (!rows || rows.length < 3) return null;
+  const keys = [];
+  for (let c = 3; c < rows[0].length; c++) { const k = parseInt(rows[0][c], 10); if (k) keys.push(k); }
+  if (!keys.length) return null;
+  const all = keys.map(() => 0), sel = keys.map(() => 0);
+  rows.slice(2).forEach((r) => {
+    if (!r[1] || !String(r[1]).trim()) return;
+    const isSel = String(r[2] || '').trim() === 'Sí';
+    keys.forEach((k, i) => { const v = parseInt(r[3 + i], 10) || 0; if (v > 0) { all[i] += 1; if (isSel) sel[i] += 1; } });
+  });
+  return { keys, all, sel };
+}
+
+module.exports = { parseGastos, parseIngresos, parseNegociacion, trmFrom, num, parseEquipo };
