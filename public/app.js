@@ -26,7 +26,9 @@
       tipView: 'Cifras: valor de cada mes. %: peso de cada tipo dentro del gasto del mes, y crecimiento frente al mes anterior en ingresos.',
       fNote: 'Año, entidad y tipo filtran todo lo de abajo. El mes se elige en las cifras del mes, o haciendo clic en una barra. Entidad y tipo afectan solo a los gastos.',
       mHead: 'Cifras del mes', cIng: 'INGRESOS', cGas: 'GASTOS', cRes: 'RESULTADO', oTitle: 'Otros indicadores',
-      o1: 'Clientes con ingreso', o2: 'Ingreso promedio por cliente', o3: 'Concentración del mayor cliente', o4: 'Cuentas en negociación',
+      o1: 'Clientes con ingreso', o2: 'Ingreso promedio por cliente', o3: 'Concentración del mayor cliente', o4: 'Cuentas en negociación', o5: 'Contratos cerrados en el mes',
+      tipClosed: 'Valor de los contratos que se firmaron en el mes. No es lo que entra ni lo que se causa: sirve para ver el ciclo de venta. Se activa cuando los contratos tengan fecha de firma y valor firmado en el archivo de ingresos.',
+      closedPend: 'Pendiente: fecha de firma', menu: 'Menú',
       tipArr: 'Ingreso recurrente anualizado: el ingreso del mes elegido multiplicado por 12. Es una cifra anual, pero se calcula con un solo mes, por eso cambia cuando cambias el mes.',
       tipClients: 'Cliente con ingreso causado en el mes. El país de cada cliente es donde se le factura, no donde usa Dapper. Ejemplo: inDrive usa toda Latinoamérica y aparece en Colombia porque se le factura allá.',
       tipPartial: function (ym) { return 'La nómina y los contratistas están cargados desde ' + ym + '. Antes de esa fecha el gasto no incluye personal, por eso es parcial.'; },
@@ -50,7 +52,9 @@
       tipView: 'Figures: value for each month. %: share of each type within the month, and month-over-month growth for revenue.',
       fNote: 'Year, entity and type filter everything below. The month is chosen in the month figures, or by clicking a bar. Entity and type affect expenses only.',
       mHead: 'Month figures', cIng: 'REVENUE', cGas: 'EXPENSES', cRes: 'RESULT', oTitle: 'Other indicators',
-      o1: 'Clients with revenue', o2: 'Average revenue per client', o3: 'Largest client concentration', o4: 'Accounts in negotiation',
+      o1: 'Clients with revenue', o2: 'Average revenue per client', o3: 'Largest client concentration', o4: 'Accounts in negotiation', o5: 'Contracts closed in the month',
+      tipClosed: 'Value of the contracts signed in the month. It is not cash in or revenue recognized: it shows the sales cycle. It turns on once contracts have a signing date and a signed value in the revenue file.',
+      closedPend: 'Pending: signing date', menu: 'Menu',
       tipArr: 'Annualized recurring revenue: the chosen month\u2019s revenue times 12. It is an annual figure, but computed from one month, so it changes when you change the month.',
       tipClients: 'Client with revenue recognized in the month. Each client\u2019s country is where it is billed, not where it uses Dapper. Example: inDrive uses all of Latin America and shows under Colombia because it is billed there.',
       tipPartial: function (ym) { return 'Payroll and contractors are loaded from ' + ym + '. Before that, expenses exclude personnel, so they are partial.'; },
@@ -74,7 +78,7 @@
 
   /* ---------- Estado ---------- */
   var ls = function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
-  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), year: null, month: 'closed', ent: 'all', blk: 'all', view: 'abs', chatOpen: false, chat: [], busy: false };
+  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), year: null, month: 'closed', ent: 'all', blk: 'all', view: 'abs', per: 'ytd', pf: 0, pt: 11, nav: (window.innerWidth <= 800 ? 'closed' : ls('nav', 'open')), chatOpen: false, chat: [], busy: false };
   var D = null, root = document.getElementById('root');
 
   /* ---------- Utilidades ---------- */
@@ -104,6 +108,11 @@
     D.G.forEach(function (r) { if (blocks.indexOf(r[2]) < 0) blocks.push(r[2]); });
     var ents = []; D.G.forEach(function (r) { if (ents.indexOf(r[1]) < 0) ents.push(r[1]); });
     var color = {}; blocks.forEach(function (b, i) { color[b] = PALETTE[i % PALETTE.length]; });
+    var per = S.per, ra = 0, rb = endIdx;
+    if (per === 'full') rb = 11;
+    else if (per.charAt(0) === 'Q') { ra = (+per.charAt(1) - 1) * 3; rb = ra + 2; }
+    else if (per.charAt(0) === 'S') { ra = (+per.charAt(1) - 1) * 6; rb = ra + 5; }
+    else if (per === 'custom') { ra = Math.min(+S.pf, +S.pt); rb = Math.max(+S.pf, +S.pt); }
     var rows = D.G.filter(function (r) { return +r[0].slice(0, 4) === Y && (S.ent === 'all' || r[1] === S.ent) && (S.blk === 'all' || r[2] === S.blk); });
     var tot = []; for (var i = 0; i < 12; i++) { var o = { all: 0 }; blocks.forEach(function (b) { o[b] = 0; }); tot.push(o); }
     rows.forEach(function (r) { var m = +r[0].slice(5) - 1; tot[m][r[2]] += r[4]; tot[m].all += r[4]; });
@@ -117,9 +126,9 @@
     var persOn = S.blk === 'all' || S.blk === 'Personal';
     var ymSel = Y + '-' + String(mSel + 1).padStart(2, '0');
     var partialM = persOn && firstPers !== null && ymSel < firstPers;
-    var partialY = persOn && firstPers !== null && (Y + '-01') < firstPers;
+    var partialY = persOn && firstPers !== null && (Y + '-' + String(ra + 1).padStart(2, '0')) < firstPers;
     var persLabel = firstPers ? MONTHS[S.lang][+firstPers.slice(5) - 1] + ' ' + firstPers.slice(0, 4) : '';
-    return { es: es, TR: TR, t: t, cop: cop, cy: cy, ci: ci, yl: yl, Y: Y, endIdx: endIdx, mSel: mSel, blocks: blocks, ents: ents, color: color, tot: tot, gas: gas, incU: incU, inc: inc, cli: cli, hasInc: hasInc, sum: sum, partialM: partialM, partialY: partialY, persLabel: persLabel };
+    return { es: es, TR: TR, t: t, cop: cop, cy: cy, ci: ci, yl: yl, Y: Y, endIdx: endIdx, mSel: mSel, blocks: blocks, ents: ents, color: color, tot: tot, gas: gas, incU: incU, inc: inc, cli: cli, hasInc: hasInc, sum: sum, ra: ra, rb: rb, per: per, rsum: function (a, lo, hi) { return a.slice(lo, hi + 1).reduce(function (x, y) { return x + y; }, 0); }, partialM: partialM, partialY: partialY, persLabel: persLabel };
   }
   function short(M, c) { return M.cop ? nf(c / 1e6, 1) + ' M' : 'US$ ' + nf(c / M.TR / 1000, 1) + (M.es ? ' mil' : 'k'); }
   function full(M, c) { return M.cop ? 'COP ' + nf(c) : 'US$ ' + nf(c / M.TR); }
@@ -135,9 +144,9 @@
     var mIng = M.inc[mSel], mGas = M.gas[mSel], mRes = mIng - mGas;
     var prev = mSel > 0 ? M.inc[mSel - 1] : 0;
     var growth = (prev > 0 && M.hasInc) ? (mIng / prev - 1) * 100 : null;
-    var yIng = M.hasInc ? M.sum(M.inc, M.endIdx) : 0, yGas = M.sum(M.gas, M.endIdx), yRes = yIng - yGas;
-    var nMonthsG = Math.max(1, M.gas.slice(0, M.endIdx + 1).filter(function (v) { return v > 0; }).length);
-    var nMonthsI = Math.max(1, M.inc.slice(0, M.endIdx + 1).filter(function (v) { return v > 0; }).length);
+    var ra = M.ra, rb = M.rb, yIng = M.hasInc ? M.rsum(M.inc, ra, rb) : 0, yGas = M.rsum(M.gas, ra, rb), yRes = yIng - yGas;
+    var nMonthsG = Math.max(1, M.gas.slice(ra, rb + 1).filter(function (v) { return v > 0; }).length);
+    var nMonthsI = Math.max(1, M.inc.slice(ra, rb + 1).filter(function (v) { return v > 0; }).length);
     var cm = M.cli[mSel], cn = Object.keys(cm).map(function (k) { return [k, cm[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), nCli = cn.length, mUsd = M.incU[mSel];
     var marg = function (r, i, p) { return i > 0 ? (es ? 'Ingresos menos gastos. Margen: ' : 'Revenue minus expenses. Margin: ') + nf(r / i * 100, 1) + (es ? '% de los ingresos' : '% of revenue') + (p ? (es ? ' (gasto parcial)' : ' (partial expenses)') : '') : ''; };
     var dealsOk = D.deals !== null && D.deals !== undefined;
@@ -168,21 +177,33 @@
       kp('i', 'ARR', tip(t.tipArr, 'tpr'), M.hasInc ? short(M, mIng * 12) : '—', M.hasInc ? (es ? 'Ingreso de ' + mLabel + ' por 12' : mLabel + ' revenue times 12') : '') +
       '</div></div>';
 
-    // cifras del año
-    var yTitle = (es ? 'Cifras del año ' + Y : 'Year ' + Y + ' figures') + ': ' + (Y === M.cy ? (es ? 'enero a ' + MN[M.endIdx] : 'January to ' + MN[M.endIdx]) : Y > M.cy ? (es ? 'año completo, programado' : 'full year, scheduled') : (es ? 'año completo' : 'full year'));
+    // cifras del periodo
+    var rangeTxt = (ra === rb ? MN[ra] : MN[ra] + (es ? ' a ' : ' to ') + MN[rb]) + ' ' + Y;
+    var perOpts = [['ytd', (es ? 'Año a la fecha' : 'Year to date') + (Y === M.cy ? ' (' + (es ? 'hasta ' : 'through ') + MN[M.endIdx] + ')' : '')], ['full', es ? 'Año completo' : 'Full year'],
+      ['Q1', (es ? 'Trimestre ' : 'Quarter ') + '1'], ['Q2', (es ? 'Trimestre ' : 'Quarter ') + '2'], ['Q3', (es ? 'Trimestre ' : 'Quarter ') + '3'], ['Q4', (es ? 'Trimestre ' : 'Quarter ') + '4'],
+      ['S1', (es ? 'Semestre ' : 'Half ') + '1'], ['S2', (es ? 'Semestre ' : 'Half ') + '2'], ['custom', es ? 'Personalizado' : 'Custom']];
+    var perSel = '<label>' + (es ? 'Periodo' : 'Period') + '<select data-s="per">' + perOpts.map(function (o) { return '<option value="' + o[0] + '"' + (S.per === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+    if (S.per === 'custom') {
+      var mo = function (k, cur) { return '<select data-s="' + k + '">' + MN.map(function (m, i) { return '<option value="' + i + '"' + (+cur === i ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>'; };
+      perSel += '<label>' + (es ? 'Desde' : 'From') + mo('pf', S.pf) + '</label><label>' + (es ? 'Hasta' : 'To') + mo('pt', S.pt) + '</label>';
+    }
+    var openNames = []; if (Y === M.cy) for (var oi = M.ci + 1; oi <= rb; oi++) openNames.push(MN[oi]);
+    var perNote = Y > M.cy ? (es ? 'Valores programados: aún no hay cierre para este año.' : 'Scheduled values: this year has no closing yet.') :
+      (openNames.length ? (es ? 'Incluye ' + openNames.join(', ') + ', que aún no está' + (openNames.length > 1 ? 'n' : '') + ' cerrado' + (openNames.length > 1 ? 's' : '') + '.' : 'Includes ' + openNames.join(', ') + ', not closed yet.') : '');
     var avgTxt = es ? 'Suma de los meses. Promedio mensual ' : 'Sum of the months. Monthly average ';
-    html += '<div><div class="sec-h"><h2>' + yTitle + '</h2></div><div class="grid g3">' +
+    html += '<div><div class="sec-h"><div><h2>' + (es ? 'Cifras del periodo: ' : 'Period figures: ') + rangeTxt + '</h2>' + (perNote ? '<div class="sub">' + perNote + '</div>' : '') + '</div><div class="selrow">' + perSel + '</div></div><div class="grid g3">' +
       kp('i', t.cIng, '', M.hasInc ? short(M, yIng) : '—', M.hasInc ? avgTxt + short(M, yIng / nMonthsI) : (es ? 'Sin datos' : 'No data')) +
       kp('g', t.cGas, M.partialY ? tip(partTip) : '', yGas > 0 ? short(M, yGas) : '—', avgTxt + short(M, yGas / nMonthsG)) +
       kp('r', t.cRes, tip(t.tipRes, 'tpr'), M.hasInc ? short(M, yRes) : '—', M.hasInc && yGas > 0 ? marg(yRes, yIng, M.partialY) : '') +
       '</div></div>';
 
     // otros indicadores
-    html += '<div><div class="sec-h"><h2>' + t.oTitle + ' (' + mLabel + ')</h2></div><div class="grid g4">' +
+    html += '<div><div class="sec-h"><h2>' + t.oTitle + ' (' + mLabel + ')</h2></div><div class="grid g5">' +
       '<div class="card sm"><div class="l">' + t.o1 + tip(t.tipClients) + '</div><div class="v">' + (M.hasInc ? nCli : '—') + '</div></div>' +
       '<div class="card sm"><div class="l">' + t.o2 + tip(t.tipTicket) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? short(M, mIng / nCli) : '—') + '</div></div>' +
       '<div class="card sm"><div class="l">' + t.o3 + tip(t.tipConc) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? nf(cn[0][1] / mUsd * 100, 0) + '% <small>' + esc(cn[0][0]) + '</small>' : '—') + '</div></div>' +
       '<div class="card sm"><div class="l">' + t.o4 + tip(dealsOk ? t.tipProp : t.noDeals, 'tpr') + '</div><div class="v">' + (dealsOk ? pipeN : '—') + '</div>' + (dealsOk ? '<small style="font-size:14px;color:var(--mu)">' + short(M, pipeV) + (es ? ' propuestos' : ' proposed') + '</small>' : '') + '</div>' +
+      '<div class="card sm"><div class="l">' + t.o5 + tip(t.tipClosed, 'tpr') + '</div><div class="v">—</div><small>' + t.closedPend + '</small></div>' +
       '</div></div>';
 
     // gastos por mes (apilado) + por tipo
@@ -236,8 +257,9 @@
 
   function shell(inner) {
     var t = T[S.lang], dark = S.theme === 'dark';
-    return '<div class="layout"><aside class="side"><div class="logo"><img src="/logo.png" alt="Dapper"></div><nav class="nav"><a class="on" href="/">' + (S.lang === 'es' ? 'Resumen' : 'Overview') + '</a><span>' + (S.lang === 'es' ? 'Gastos' : 'Expenses') + '<small>' + t.soon + '</small></span><span>' + (S.lang === 'es' ? 'Ingresos' : 'Revenue') + '<small>' + t.soon + '</small></span></nav></aside>' +
-      '<main class="main"><div class="top">' +
+    var navOpen = S.nav !== 'closed';
+    return '<div class="layout' + (navOpen ? '' : ' nav-closed') + '"><aside class="side"><div class="logo"><img src="/logo.png" alt="Dapper"></div><nav class="nav"><a class="on" href="/">' + (S.lang === 'es' ? 'Resumen' : 'Overview') + '</a><span>' + (S.lang === 'es' ? 'Gastos' : 'Expenses') + '<small>' + t.soon + '</small></span><span>' + (S.lang === 'es' ? 'Ingresos' : 'Revenue') + '<small>' + t.soon + '</small></span></nav></aside><div class="scrim" data-a="nav"></div>' +
+      '<main class="main"><div class="top"><button class="burger" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>' +
       '<div class="seg"><button data-a="theme" data-v="light" title="' + t.light + '" aria-label="' + t.light + '"' + (!dark ? ' class="on"' : '') + '>' + sunIcon() + '</button><button data-a="theme" data-v="dark" title="' + t.dark + '" aria-label="' + t.dark + '"' + (dark ? ' class="on"' : '') + '>' + moonIcon() + '</button></div>' +
       '<div class="seg"><button data-a="lang" data-v="es"' + (S.lang === 'es' ? ' class="on"' : '') + '>ES</button><button data-a="lang" data-v="en"' + (S.lang === 'en' ? ' class="on"' : '') + '>EN</button></div>' +
       '<div class="seg"><button data-a="cur" data-v="COP"' + (S.cur === 'COP' ? ' class="on"' : '') + '>COP</button><button data-a="cur" data-v="USD"' + (S.cur === 'USD' ? ' class="on"' : '') + '>USD</button></div>' +
@@ -293,6 +315,7 @@
     if (a === 'month') S.month = String(v);
     else if (a === 'year') { S.year = +v; S.month = 'closed'; }
     else if (a === 'view') S.view = v;
+    else if (a === 'nav') { S.nav = S.nav === 'closed' ? 'open' : 'closed'; if (window.innerWidth > 800) save('nav', S.nav); }
     else if (a === 'theme') { S.theme = v; save('theme', v); }
     else if (a === 'lang') { S.lang = v; save('lang', v); }
     else if (a === 'cur') { S.cur = v; save('cur', v); }
