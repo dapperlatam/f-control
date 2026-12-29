@@ -1,0 +1,38 @@
+# Sitio financiero Dapper
+
+Sitio web que lee el **Maestro financiero Dapper** (Google Sheets) y lo muestra. Los archivos de Google siguen siendo la fuente de la verdad: si cambias algo allá, el sitio lo refleja (se actualiza solo cada 30 segundos o con el botón Actualizar).
+
+Etapa actual: pantalla **Resumen** conectada. Gastos e Ingresos vienen después.
+
+## Cómo está armado
+
+- `public/`: lo que ve el navegador (HTML, estilos, `app.js`).
+- `api/data.js`: lee el Maestro con la cuenta de servicio y devuelve los datos ya ordenados.
+- `api/login.js`: acceso temporal con una clave compartida (luego se cambia por inicio de sesión con Google).
+- `data/sample.json`: datos de ejemplo para probar sin Google.
+
+## Publicar en Vercel (una sola vez)
+
+1. Sube esta carpeta a un repositorio de GitHub (el `.gitignore` ya excluye claves y archivos `.env`).
+2. En Vercel: **Add New > Project**, elige el repositorio y pulsa Deploy.
+3. En **Settings > Environment Variables** agrega estas variables (las mismas del archivo `.env.example`):
+   - `GOOGLE_SERVICE_ACCOUNT_EMAIL`: el correo de la cuenta de servicio.
+   - `GOOGLE_PRIVATE_KEY`: el valor `private_key` del archivo JSON, completo, con las comillas y los `\n`.
+   - `SHEET_MAESTRO_ID` y `SHEET_INGRESOS_ID`: los IDs de los dos archivos.
+   - `APP_PASSWORD` y `SESSION_SECRET`: una clave para entrar y un texto largo aleatorio.
+4. Pulsa **Redeploy** para que tome las variables.
+5. Comparte los archivos con el correo de la cuenta de servicio como **Lector** (el Maestro y el archivo de Ingresos). El Maestro trae sus datos de los otros archivos con IMPORTRANGE, así que solo necesita acceso a esos dos.
+
+## Probar en tu computador
+
+```
+npm install
+copy .env.example .env   (y llena los valores; o usa SAMPLE=1 para datos de ejemplo)
+npm run dev
+```
+Abre http://localhost:3000
+
+## Seguridad
+
+- La clave JSON de la cuenta de servicio es como una contraseña: no la pegues en chats ni la subas a GitHub. Solo va en las variables de Vercel.
+- Si se filtra: bórrala en Google Cloud y crea otra.
