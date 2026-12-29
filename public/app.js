@@ -26,7 +26,7 @@
       tipView: 'Cifras: valor de cada mes. %: peso de cada tipo dentro del gasto del mes, y crecimiento frente al mes anterior en ingresos.',
       fNote: 'Año, entidad y tipo filtran todo lo de abajo. El mes se elige en las cifras del mes, o haciendo clic en una barra. Entidad y tipo afectan solo a los gastos.',
       mHead: 'Cifras del mes', cIng: 'INGRESOS', cGas: 'GASTOS', cRes: 'RESULTADO', oTitle: 'Otros indicadores',
-      o1: 'Clientes con ingreso', o2: 'Ingreso promedio por cliente', o3: 'Concentración del mayor cliente', o4: 'Cuentas en negociación', o5: 'Contratos cerrados en el mes',
+      o1: 'Clientes con ingreso', o2: 'Ingreso promedio por cliente', o3: 'Concentración del mayor cliente', o4: 'Cuentas en negociación', o5: 'Contratos cerrados en el periodo',
       tipClosed: 'Valor de los contratos que se firmaron en el mes. No es lo que entra ni lo que se causa: sirve para ver el ciclo de venta. Se activa cuando los contratos tengan fecha de firma y valor firmado en el archivo de ingresos.',
       closedPend: 'Pendiente: fecha de firma', menu: 'Menú',
       tipArr: 'Ingreso recurrente anualizado: el ingreso del mes elegido multiplicado por 12. Es una cifra anual, pero se calcula con un solo mes, por eso cambia cuando cambias el mes.',
@@ -52,7 +52,7 @@
       tipView: 'Figures: value for each month. %: share of each type within the month, and month-over-month growth for revenue.',
       fNote: 'Year, entity and type filter everything below. The month is chosen in the month figures, or by clicking a bar. Entity and type affect expenses only.',
       mHead: 'Month figures', cIng: 'REVENUE', cGas: 'EXPENSES', cRes: 'RESULT', oTitle: 'Other indicators',
-      o1: 'Clients with revenue', o2: 'Average revenue per client', o3: 'Largest client concentration', o4: 'Accounts in negotiation', o5: 'Contracts closed in the month',
+      o1: 'Clients with revenue', o2: 'Average revenue per client', o3: 'Largest client concentration', o4: 'Accounts in negotiation', o5: 'Contracts closed in the period',
       tipClosed: 'Value of the contracts signed in the month. It is not cash in or revenue recognized: it shows the sales cycle. It turns on once contracts have a signing date and a signed value in the revenue file.',
       closedPend: 'Pending: signing date', menu: 'Menu',
       tipArr: 'Annualized recurring revenue: the chosen month\u2019s revenue times 12. It is an annual figure, but computed from one month, so it changes when you change the month.',
@@ -128,7 +128,14 @@
     var partialM = persOn && firstPers !== null && ymSel < firstPers;
     var partialY = persOn && firstPers !== null && (Y + '-' + String(ra + 1).padStart(2, '0')) < firstPers;
     var persLabel = firstPers ? MONTHS[S.lang][+firstPers.slice(5) - 1] + ' ' + firstPers.slice(0, 4) : '';
-    return { es: es, TR: TR, t: t, cop: cop, cy: cy, ci: ci, yl: yl, Y: Y, endIdx: endIdx, mSel: mSel, blocks: blocks, ents: ents, color: color, tot: tot, gas: gas, incU: incU, inc: inc, cli: cli, hasInc: hasInc, sum: sum, ra: ra, rb: rb, per: per, rsum: function (a, lo, hi) { return a.slice(lo, hi + 1).reduce(function (x, y) { return x + y; }, 0); }, partialM: partialM, partialY: partialY, persLabel: persLabel };
+    var eAll = Array(12).fill(null), eSel = Array(12).fill(null), hasEq = !!(D.E && D.E.keys);
+    if (hasEq) for (i = 0; i < 12; i++) { var ki = D.E.keys.indexOf(Y * 100 + i + 1); if (ki >= 0) { eAll[i] = D.E.all[ki]; eSel[i] = D.E.sel[ki]; } }
+    var pers = Array(12).fill(0); D.G.forEach(function (r) { if (r[2] === 'Personal' && +r[0].slice(0, 4) === Y) pers[+r[0].slice(5) - 1] += r[4]; });
+    var arr = inc.map(function (v) { return v * 12; });
+    var arrAll = arr.map(function (v, k) { return v > 0 && eAll[k] > 0 ? v / eAll[k] : null; });
+    var arrSel = arr.map(function (v, k) { return v > 0 && eSel[k] > 0 ? v / eSel[k] : null; });
+    var ratio = inc.map(function (v, k) { return v > 0 && pers[k] > 0 ? pers[k] / v : null; });
+    return { eAll: eAll, eSel: eSel, hasEq: hasEq, pers: pers, arr: arr, arrAll: arrAll, arrSel: arrSel, ratio: ratio, es: es, TR: TR, t: t, cop: cop, cy: cy, ci: ci, yl: yl, Y: Y, endIdx: endIdx, mSel: mSel, blocks: blocks, ents: ents, color: color, tot: tot, gas: gas, incU: incU, inc: inc, cli: cli, hasInc: hasInc, sum: sum, ra: ra, rb: rb, per: per, rsum: function (a, lo, hi) { return a.slice(lo, hi + 1).reduce(function (x, y) { return x + y; }, 0); }, partialM: partialM, partialY: partialY, persLabel: persLabel };
   }
   function short(M, c) { return M.cop ? nf(c / 1e6, 1) + ' M' : 'US$ ' + nf(c / M.TR / 1000, 1) + (M.es ? ' mil' : 'k'); }
   function full(M, c) { return M.cop ? 'COP ' + nf(c) : 'US$ ' + nf(c / M.TR); }
@@ -191,19 +198,32 @@
     var perNote = Y > M.cy ? (es ? 'Valores programados: aún no hay cierre para este año.' : 'Scheduled values: this year has no closing yet.') :
       (openNames.length ? (es ? 'Incluye ' + openNames.join(', ') + ', que aún no está' + (openNames.length > 1 ? 'n' : '') + ' cerrado' + (openNames.length > 1 ? 's' : '') + '.' : 'Includes ' + openNames.join(', ') + ', not closed yet.') : '');
     var avgTxt = es ? 'Suma de los meses. Promedio mensual ' : 'Sum of the months. Monthly average ';
-    html += '<div><div class="sec-h"><div><h2>' + (es ? 'Cifras del periodo: ' : 'Period figures: ') + rangeTxt + '</h2>' + (perNote ? '<div class="sub">' + perNote + '</div>' : '') + '</div><div class="selrow">' + perSel + '</div></div><div class="grid g3">' +
-      kp('i', t.cIng, '', M.hasInc ? short(M, yIng) : '—', M.hasInc ? avgTxt + short(M, yIng / nMonthsI) : (es ? 'Sin datos' : 'No data')) +
-      kp('g', t.cGas, M.partialY ? tip(partTip) : '', yGas > 0 ? short(M, yGas) : '—', avgTxt + short(M, yGas / nMonthsG)) +
-      kp('r', t.cRes, tip(t.tipRes, 'tpr'), M.hasInc ? short(M, yRes) : '—', M.hasInc && yGas > 0 ? marg(yRes, yIng, M.partialY) : '') +
-      '</div></div>';
-
-    // otros indicadores
-    html += '<div><div class="sec-h"><h2>' + t.oTitle + ' (' + mLabel + ')</h2></div><div class="grid g5">' +
-      '<div class="card sm"><div class="l">' + t.o1 + tip(t.tipClients) + '</div><div class="v">' + (M.hasInc ? nCli : '—') + '</div></div>' +
-      '<div class="card sm"><div class="l">' + t.o2 + tip(t.tipTicket) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? short(M, mIng / nCli) : '—') + '</div></div>' +
-      '<div class="card sm"><div class="l">' + t.o3 + tip(t.tipConc) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? nf(cn[0][1] / mUsd * 100, 0) + '% <small>' + esc(cn[0][0]) + '</small>' : '—') + '</div></div>' +
-      '<div class="card sm"><div class="l">' + t.o4 + tip(dealsOk ? t.tipProp : t.noDeals, 'tpr') + '</div><div class="v">' + (dealsOk ? pipeN : '—') + '</div>' + (dealsOk ? '<small style="font-size:14px;color:var(--mu)">' + short(M, pipeV) + (es ? ' propuestos' : ' proposed') + '</small>' : '') + '</div>' +
+    var gh = function (txt) { return '<div class="grp">' + txt + '</div>'; };
+    var pend = function (lbl, tp, sub) { return '<div class="card sm"><div class="l">' + lbl + tip(tp, 'tpr') + '</div><div class="v">—</div><small>' + sub + '</small></div>'; };
+    html += '<div><div class="sec-h"><div><h2>' + (es ? 'Cifras del periodo: ' : 'Period figures: ') + rangeTxt + '</h2>' + (perNote ? '<div class="sub">' + perNote + '</div>' : '') + '</div><div class="selrow">' + perSel + '</div></div>' +
+      gh(es ? 'Ingresos' : 'Revenue') + '<div class="grid g5">' +
+      kp('i', es ? 'CAUSADO' : 'ACCRUED', tip(es ? 'Ingreso que corresponde al periodo según el contrato (valor dividido entre sus meses desde el inicio del servicio). No es lo que se facturó ni lo que entró en caja.' : 'Revenue earned in the period per contract. Not invoiced, not cash.'), M.hasInc ? short(M, yIng) : '—', M.hasInc ? avgTxt + short(M, yIng / nMonthsI) : (es ? 'Sin datos' : 'No data')) +
+      pend(es ? 'RECAUDADO' : 'COLLECTED', es ? 'Dinero que entró en el periodo, según los pagos registrados en la pestaña "Facturas y pagos" del archivo de ingresos.' : 'Cash received in the period, from the payments registered.', es ? 'Pendiente: revisión de pagos' : 'Pending: payments review') +
+      pend(es ? 'FACTURADO' : 'INVOICED', es ? 'Valor de las facturas emitidas en el periodo. Hoy las facturas no tienen valor cargado.' : 'Value of invoices issued in the period.', es ? 'Pendiente: valor de facturas' : 'Pending: invoice values') +
+      pend(es ? 'POR COBRAR' : 'RECEIVABLE', es ? 'Facturado menos recaudado. Se activa cuando las facturas tengan valor.' : 'Invoiced minus collected.', es ? 'Pendiente: valor de facturas' : 'Pending: invoice values') +
       '<div class="card sm"><div class="l">' + t.o5 + tip(t.tipClosed, 'tpr') + '</div><div class="v">—</div><small>' + t.closedPend + '</small></div>' +
+      '</div><div class="grid g4" style="margin-top:14px">' +
+      '<div class="card sm"><div class="l">' + t.o1 + tip(t.tipClients) + '</div><div class="v">' + (M.hasInc ? nCli : '—') + '</div><small>' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + t.o2 + tip(t.tipTicket) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? short(M, mIng / nCli) : '—') + '</div><small>' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + t.o3 + tip(t.tipConc) + '</div><div class="v">' + (M.hasInc && nCli > 0 ? nf(cn[0][1] / mUsd * 100, 0) + '% <small>' + esc(cn[0][0]) + '</small>' : '—') + '</div><small>' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + t.o4 + tip(dealsOk ? t.tipProp : t.noDeals, 'tpr') + '</div><div class="v">' + (dealsOk ? pipeN : '—') + '</div>' + (dealsOk ? '<small>' + short(M, pipeV) + (es ? ' propuestos' : ' proposed') + '</small>' : '') + '</div>' +
+      '</div>' +
+      gh(es ? 'Gastos' : 'Expenses') + '<div class="grid g3">' +
+      kp('g', es ? 'TOTAL GASTOS' : 'TOTAL EXPENSES', M.partialY ? tip(partTip) : '', yGas > 0 ? short(M, yGas) : '—', avgTxt + short(M, yGas / nMonthsG)) +
+      '</div>' +
+      gh(es ? 'Equipo' : 'Team') + '<div class="grid g4">' +
+      '<div class="card sm"><div class="l">' + (es ? 'Personas en el equipo' : 'People on the team') + tip(es ? 'Personas que trabajaron en el mes, de nómina y por contrato, incluidos Luis Alberto, Ingrid y Marina.' : 'People who worked in the month, payroll and contractors.', 'tpr') + '</div><div class="v">' + (M.hasEq && M.eAll[mSel] !== null ? M.eAll[mSel] : '—') + '</div><small>' + (M.hasEq && M.eSel[mSel] !== null ? (es ? 'Equipo Dapper: ' : 'Dapper team: ') + M.eSel[mSel] : '') + ' · ' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + (es ? 'ARR por persona (todos)' : 'ARR per person (all)') + tip(es ? 'ARR del mes (ingreso causado por 12) dividido entre todas las personas que trabajaron ese mes, de nómina y por contrato.' : 'ARR of the month divided by everyone who worked that month.', 'tpr') + '</div><div class="v">' + (M.arrAll[mSel] !== null ? short(M, M.arrAll[mSel]) : '—') + '</div><small>' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + (es ? 'ARR por persona (equipo Dapper)' : 'ARR per person (Dapper team)') + tip(es ? 'ARR del mes dividido entre las 22 personas que Dapper presenta como su equipo (ver hoja Equipo por mes del archivo de personal).' : 'ARR of the month divided by the people Dapper presents as its team.', 'tpr') + '</div><div class="v">' + (M.arrSel[mSel] !== null ? short(M, M.arrSel[mSel]) : '—') + '</div><small>' + mLabel + '</small></div>' +
+      '<div class="card sm"><div class="l">' + (es ? 'Costo de personal sobre ingresos' : 'Personnel cost over revenue') + (M.partialY ? tip(partTip) : tip(es ? 'Gasto de Personal dividido entre el ingreso causado del periodo. No depende de los filtros de entidad ni de tipo de gasto.' : 'Personnel expense divided by revenue in the period.', 'tpr')) + '</div><div class="v">' + (yIng > 0 && M.rsum(M.pers, ra, rb) > 0 ? nf(M.rsum(M.pers, ra, rb) / yIng * 100, 1) + '%' : '—') + '</div><small>' + (yIng > 0 ? short(M, M.rsum(M.pers, ra, rb)) + (es ? ' de ' : ' of ') + short(M, yIng) : '') + '</small></div>' +
+      '</div>' +
+      gh(es ? 'Resultado' : 'Result') + '<div class="grid g3">' +
+      kp('r', t.cRes, tip(t.tipRes, 'tpr'), M.hasInc ? short(M, yRes) : '—', M.hasInc && yGas > 0 ? marg(yRes, yIng, M.partialY) : '') +
       '</div></div>';
 
     // gastos por mes (apilado) + por tipo
@@ -238,6 +258,40 @@
       '<div style="background:var(--sf);border-radius:10px;padding:16px"><div style="font-size:30px;font-weight:600;color:var(--ac)">' + (dealsOk ? pipeN : '—') + '</div><div style="font-size:14px">' + t.a3 + '</div></div></div>' +
       '<div style="font-size:15px;color:var(--mu)">' + t.a4 + tip(dealsOk ? t.tipProp : t.noDeals) + ' <strong style="color:var(--ac)">' + (dealsOk ? short(M, pipeV) : '—') + '</strong></div>' +
       '<span style="font-weight:600;font-size:15px;color:var(--mu);opacity:.6">' + t.a6 + ' (' + t.soon.toLowerCase() + ')</span></div></div>';
+
+    // ARR, ARR por persona, costo de personal sobre ingresos
+    var unitTxt = M.cop ? (es ? 'Millones de COP' : 'Millions of COP') : (es ? 'Miles de US$' : 'US$ thousands');
+    var cv = function (v) { return M.cop ? v / 1e6 : v / TR / 1000; };
+    var amax = Math.max.apply(null, [1].concat(M.arr)), rmax = Math.max.apply(null, [0.01].concat(M.ratio.map(function (x) { return x || 0; })));
+    var ab = M.arr.map(function (v, i) {
+      return barBtn(i, mSel, MN[i] + ' ' + Y + ': ARR ' + (v > 0 ? full(M, v) : '-'), '<div style="width:100%;height:' + (v > 0 ? Math.round(v / amax * 150) : 0) + 'px;background:var(--ok)"></div>', v > 0 ? nf(cv(v), 0) : '');
+    }).join('');
+    var rb2 = M.ratio.map(function (v, i) {
+      return barBtn(i, mSel, MN[i] + ' ' + Y + ': ' + (v === null ? '-' : nf(v * 100, 1) + '% (' + full(M, M.pers[i]) + (es ? ' de ' : ' of ') + full(M, M.inc[i]) + ')'), '<div style="width:100%;height:' + (v === null ? 0 : Math.round(v / rmax * 150)) + 'px;background:var(--ac)"></div>', v === null ? '' : nf(v * 100, 0) + '%');
+    }).join('');
+    html += '<div class="row"><div class="card w3"><h2>' + (es ? 'ARR por mes ' : 'ARR by month ') + Y + tip(t.tipArr) + '</h2><div class="sub">' + unitTxt + '</div><div class="bars" style="height:190px">' + ab + '</div>' + monthRow(M) + '</div>' +
+      '<div class="card w2"><h2>' + (es ? 'Costo de personal sobre ingresos' : 'Personnel cost over revenue') + tip(es ? 'Gasto de Personal de cada mes dividido entre el ingreso causado de ese mes. Si el mes aún no tiene ingresos cargados no se muestra.' : 'Personnel expense over revenue, by month.') + '</h2><div class="sub">' + (es ? 'Porcentaje de los ingresos' : 'Percent of revenue') + '</div><div class="bars" style="height:190px">' + rb2 + '</div>' + monthRow(M) + '</div></div>';
+    var lineChart = function (series) {
+      var W = 960, H = 280, L = 50, R = 14, Tp = 14, B = 26, all = [];
+      series.forEach(function (sr) { sr.v.forEach(function (x) { if (x !== null) all.push(cv(x)); }); });
+      if (!all.length) return '<div class="sub">' + (es ? 'Aún no hay datos para este año.' : 'No data for this year yet.') + '</div>';
+      var mx = Math.max.apply(null, all) * 1.1, mn = 0, xs = function (i) { return L + (W - L - R) * i / 11; }, ys = function (x) { return Tp + (H - Tp - B) * (1 - (cv(x) - mn) / (mx - mn)); };
+      var g = '';
+      for (var k = 0; k <= 3; k++) { var yy = Tp + (H - Tp - B) * k / 3; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--ln)"/><text x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="var(--mu)">' + nf(mx * (1 - k / 3), 0) + '</text>'; }
+      MN.forEach(function (m, i) { g += '<text x="' + xs(i) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="' + (i === mSel ? 'var(--tx)' : 'var(--mu)') + '">' + m + '</text>'; });
+      series.forEach(function (sr) {
+        var pts = [], d = '';
+        sr.v.forEach(function (x, i) { if (x !== null) { pts.push(i); d += (d ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + ys(x).toFixed(1); } });
+        g += '<path d="' + d + '" fill="none" stroke="' + sr.c + '" stroke-width="2.5"/>';
+        pts.forEach(function (i) { g += '<circle cx="' + xs(i).toFixed(1) + '" cy="' + ys(sr.v[i]).toFixed(1) + '" r="' + (i === mSel ? 5 : 3.5) + '" fill="' + sr.c + '"><title>' + MN[i] + ' ' + Y + ' · ' + sr.n + ': ' + full(M, sr.v[i]) + '</title></circle>'; });
+        var li = pts[pts.length - 1]; if (li !== undefined) g += '<text x="' + (xs(li) - 4) + '" y="' + (ys(sr.v[li]) - 10) + '" text-anchor="end" font-size="12" font-weight="600" fill="' + sr.c + '">' + nf(cv(sr.v[li]), 0) + '</text>';
+      });
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img">' + g + '</svg>';
+    };
+    html += '<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2>' + (es ? 'ARR por persona en el tiempo ' : 'ARR per person over time ') + Y + tip(es ? 'ARR del mes (ingreso causado por 12) dividido entre las personas que trabajaron ese mes. Una línea cuenta a todo el equipo, incluidos los de prestación de servicios; la otra solo al equipo Dapper.' : 'Monthly ARR divided by the people who worked that month.') + '</h2><div class="legend"><span><i class="sw" style="background:var(--ac)"></i>' + (es ? 'Todo el equipo' : 'Everyone') + '</span><span><i class="sw" style="background:var(--ok)"></i>' + (es ? 'Equipo Dapper' : 'Dapper team') + '</span></div></div>' +
+      '<div class="sub">' + unitTxt + (es ? ' por persona' : ' per person') + '</div>' +
+      (M.hasEq ? lineChart([{ n: es ? 'Todo el equipo' : 'Everyone', v: M.arrAll, c: 'var(--ac)' }, { n: es ? 'Equipo Dapper' : 'Dapper team', v: M.arrSel, c: 'var(--ok)' }]) : '<div class="sub">' + (es ? 'Falta la hoja "Datos equipo" en el Maestro.' : 'The "Datos equipo" sheet is missing in the Maestro.') + '</div>') +
+      '<div class="detail">' + (M.arrAll[mSel] !== null ? MN[mSel] + ' ' + Y + ': ' + M.eAll[mSel] + (es ? ' personas, ' : ' people, ') + full(M, M.arrAll[mSel]) + (es ? ' por persona' : ' per person') + (M.arrSel[mSel] !== null ? '  ·  ' + (es ? 'equipo Dapper (' : 'Dapper team (') + M.eSel[mSel] + '): ' + full(M, M.arrSel[mSel]) : '') : '') + '</div></div>';
 
     // ingresos vs gastos
     var pmax = Math.max.apply(null, [1].concat(M.inc, M.gas));
