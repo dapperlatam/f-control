@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { isAuthed } = require('./_lib/auth');
 const { batchGet } = require('./_lib/sheets');
-const { parseGastos, parseIngresos, parseNegociacion, parseEquipo, trmFrom } = require('./_lib/model');
+const { parseGastos, parseIngresos, parseNegociacion, parseContratos, parseEquipo, trmFrom } = require('./_lib/model');
 
 let cache = null; // { at, payload }
 const TTL = 30 * 1000;
@@ -17,7 +17,10 @@ async function build() {
     const I = s.I.map((r) => [2026, r[0], r[1], r[2], r[3], Math.round(r[3] * s.trm)]);
     const ek = []; for (let i = 1; i <= 12; i++) ek.push(202600 + i);
     const E = { keys: ek, all: [18, 20, 23, 27, 29, 30, 31, 30, 31, 31, 31, 28], sel: [11, 12, 15, 17, 18, 19, 19, 19, 20, 20, 21, 21] };
-    return { source: 'sample', trm: s.trm, G: s.G, I, E, deals: s.deals.map((d) => ({ cuenta: d[0], region: d[1], comercial: d[2], tipo: d[3], propuesto: d[4], meses: d[5], firmado: 0, estado: '' })) };
+    const st = ['En negociación', 'En negociación', 'En negociación', 'Perdido'], pae = ['Con PAE', 'Sin PAE', 'No aplica', ''];
+    const deals = s.deals.map((d, i) => ({ row: i + 5, cuenta: d[0], region: d[1], comercial: d[2], tipo: d[3], propuesto: d[4], meses: d[5], firmado: 0, estado: st[i % 4], pae: pae[i % 4], sinPae: i % 4 === 0 ? Math.round(d[4] * 0.7) : 0, inicio: i % 3 === 0 ? '' : '2026-' + String(1 + (i % 11)).padStart(2, '0') + '-10', cierre: i % 4 === 3 ? '2026-' + String(3 + (i % 9)).padStart(2, '0') + '-20' : '', comentarios: i % 4 === 3 ? 'Sin presupuesto este año' : '' }));
+    const C = [['Afidro', '2026-03-01', '', '2027-02-01', 12, 'USD', 1700, 'Nuevo'], ['BDO Colombia Renovación #1', '2026-03-01', '2026-02-20', '2027-03-31', 13, 'COP', 7019708, 'Renovación'], ['Procuraduría', '2026-12-31', '2026-12-15', '2027-12-31', 12, 'COP', 40000000, 'Nuevo'], ['Philip Morris Colombia Renovación #2', '2026-12-01', '2026-12-04', '2027-11-01', 12, 'COP', 4450413, 'Renovación'], ['Nutresa', '2026-10-01', '', '', 0, '', 0, 'Nuevo']].map((c) => ({ cliente: c[0], estado: 'Activo', inicio: c[1], firma: c[2], fin: c[3], meses: c[4], moneda: c[5], mensual: c[6], tipo: c[7] }));
+    return { source: 'sample', trm: s.trm, G: s.G, I, E, C, deals };
   }
   const id = process.env.SHEET_MAESTRO_ID;
   if (!id || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
@@ -29,16 +32,23 @@ async function build() {
   let deals = [];
   if (process.env.SHEET_INGRESOS_ID) {
     try {
-      const n = await batchGet(process.env.SHEET_INGRESOS_ID, ["'Negociación'!A5:H500"]);
-      deals = parseNegociacion(n["'Negociación'!A5:H500"]);
+      const n = await batchGet(process.env.SHEET_INGRESOS_ID, ["'Negociación'!A5:M500"]);
+      deals = parseNegociacion(n["'Negociación'!A5:M500"]);
     } catch (e) { /* la pestaña aún no existe: el Resumen muestra las cuentas en negociación como "sin datos" */ deals = null; }
   } else deals = null;
+  let C = null;
+  if (process.env.SHEET_INGRESOS_ID) {
+    try {
+      const c = await batchGet(process.env.SHEET_INGRESOS_ID, ['Contratos!A6:T200']);
+      C = parseContratos(c['Contratos!A6:T200']);
+    } catch (e) { C = null; }
+  }
   let E = null;
   try {
     const q = await batchGet(id, ["'Datos equipo'!A3:AB69"]);
     E = parseEquipo(q["'Datos equipo'!A3:AB69"]);
   } catch (e) { E = null; /* la hoja Datos equipo aún no existe */ }
-  return { source: 'sheets', trm: trmFrom(I), G, I, deals, E };
+  return { source: 'sheets', trm: trmFrom(I), G, I, deals, E, C };
 }
 
 module.exports = async (req, res) => {

@@ -46,14 +46,32 @@ function trmFrom(ing) {
 }
 
 // 'Negociación'!A5:H -> {count, usd}
-function parseNegociacion(rows) {
-  const deals = rows.filter((r) => r[0]).map((r) => ({
-    cuenta: String(r[0]).trim(), region: r[1] || '', comercial: r[2] || '', tipo: r[3] || '',
-    propuesto: num(r[4]), meses: num(r[5]), firmado: num(r[6]), estado: r[7] || '',
-  }));
-  return deals;
+function isoDate(x) {
+  const t = String(x == null ? '' : x).trim();
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  return '';
 }
 
+// 'Negociación'!A5:M -> cuentas con su estado (En negociación / Perdido / Cerrado)
+function parseNegociacion(rows) {
+  return rows.filter((r) => r[0]).map((r, i) => ({
+    row: i + 5, cuenta: String(r[0]).trim(), region: r[1] || '', comercial: r[2] || '', tipo: r[3] || '',
+    propuesto: num(r[4]), meses: num(r[5]), firmado: num(r[6]), estado: String(r[7] || 'En negociación').trim() || 'En negociación',
+    pae: r[8] || '', sinPae: num(r[9]), inicio: isoDate(r[10]), cierre: isoDate(r[11]), comentarios: r[12] || '',
+  }));
+}
+
+// Contratos!A6:T -> contratos (valor mensual y meses; el monto total lo calcula el sitio)
+function parseContratos(rows) {
+  return rows.filter((r) => r[0] && String(r[0]).trim()).map((r) => ({
+    cliente: String(r[0]).trim(), estado: r[1] || '', firma: isoDate(r[2]), inicio: isoDate(r[3]), fin: isoDate(r[4]),
+    meses: num(r[5]), moneda: String(r[7] || '').trim().toUpperCase(), mensual: num(r[10]),
+    tipo: String(r[19] || '').trim() || (/renovaci/i.test(r[0]) ? 'Renovación' : 'Nuevo'),
+  }));
+}
 
 // 'Datos equipo'!A3:AB69 -> { keys:[202601,...], all:[n,...], sel:[n,...] } (solo conteos, sin nombres)
 function parseEquipo(rows) {
@@ -70,4 +88,4 @@ function parseEquipo(rows) {
   return { keys, all, sel };
 }
 
-module.exports = { parseGastos, parseIngresos, parseNegociacion, trmFrom, num, parseEquipo };
+module.exports = { parseGastos, parseIngresos, parseNegociacion, parseContratos, trmFrom, num, parseEquipo };
