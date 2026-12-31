@@ -57,11 +57,11 @@ function isoDate(x) {
 
 // 'Negociación'!A5:M -> cuentas con su estado (En negociación / Perdido / Cerrado)
 function parseNegociacion(rows) {
-  return rows.filter((r) => r[0]).map((r, i) => ({
-    row: i + 5, cuenta: String(r[0]).trim(), region: r[1] || '', comercial: r[2] || '', tipo: r[3] || '',
+  return rows.map((r, i) => ({ r, row: i + 5 })).filter((x) => x.r[0]).map((x) => { const r = x.r; return {
+    row: x.row, cuenta: String(r[0]).trim(), region: r[1] || '', comercial: r[2] || '', tipo: r[3] || '',
     propuesto: num(r[4]), meses: num(r[5]), firmado: num(r[6]), estado: String(r[7] || 'En negociación').trim() || 'En negociación',
     pae: r[8] || '', sinPae: num(r[9]), inicio: isoDate(r[10]), cierre: isoDate(r[11]), comentarios: r[12] || '',
-  }));
+  }; });
 }
 
 // Contratos!A6:V -> contratos. El nombre se limpia ("Coca Cola Renovación # 2" -> "Coca Cola", renovación 2);

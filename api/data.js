@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { isAuthed } = require('./_lib/auth');
+const { isAuthed, isEditor } = require('./_lib/auth');
 const { batchGet } = require('./_lib/sheets');
 const { parseGastos, parseIngresos, parseNegociacion, parseContratos, parseEquipo, trmFrom } = require('./_lib/model');
 
@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
       const p = await build();
       cache = { at: Date.now(), payload: Object.assign(p, { asOf: todayBogota(), updatedAt: new Date().toISOString() }) };
     }
-    res.end(JSON.stringify(cache.payload));
+    res.end(JSON.stringify(Object.assign({}, cache.payload, { editOn: !!process.env.EDIT_PASSWORD, canEdit: isEditor(req) })));
   } catch (e) {
     res.statusCode = e.status && e.status >= 400 && e.status < 600 ? e.status : 500;
     res.end(JSON.stringify({ error: String(e.message || e) }));

@@ -37,4 +37,30 @@ function checkPassword(pw) {
   const a = Buffer.from(String(pw || '')), b = Buffer.from(real);
   return real.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-module.exports = { isAuthed, setCookie, makeToken, checkPassword };
+
+// Clave de edición aparte (EDIT_PASSWORD): solo quien la tenga puede escribir en el Sheet.
+const ECOOKIE = 'dapper_edit';
+const EMAX = 60 * 60 * 8; // 8 horas
+function makeEditToken() {
+  const exp = String(Math.floor(Date.now() / 1000) + EMAX);
+  return exp + '.' + sign('edit.' + exp);
+}
+function isEditor(req) {
+  if (!isAuthed(req) || !process.env.EDIT_PASSWORD) return false;
+  const tok = parseCookies(req)[ECOOKIE];
+  if (!tok) return false;
+  const [exp, sig] = tok.split('.');
+  if (!exp || !sig || Number(exp) < Date.now() / 1000) return false;
+  const a = Buffer.from(sig), b = Buffer.from(sign('edit.' + exp));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function setEditCookie(res, token) {
+  const secure = process.env.VERCEL ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${ECOOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? EMAX : 0}${secure}`);
+}
+function checkEditPassword(pw) {
+  const real = process.env.EDIT_PASSWORD || '';
+  const a = Buffer.from(String(pw || '')), b = Buffer.from(real);
+  return real.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+module.exports = { isAuthed, setCookie, makeToken, checkPassword, isEditor, makeEditToken, setEditCookie, checkEditPassword };
