@@ -92,9 +92,9 @@
     else if (kind === 'new') body = { action: 'create', data: fd };
     else body = { action: { edit: 'update', lost: 'lost', close: 'close' }[kind], row: +form.dataset.row, expected: form.dataset.exp, data: fd };
     fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j, st: r.status }; }); })
       .then(function (x) {
-        if (!x.ok) return fail(kind === 'login' ? (S.lang === 'es' ? 'Clave incorrecta.' : 'Wrong password.') : (x.j.error || 'Error'));
+        if (!x.ok) return fail(x.j.error || ((S.lang === 'es' ? 'Error del servidor (código ' : 'Server error (code ') + x.st + ').'));
         o.modal = null; o.flash = kind === 'login' ? '' : (S.lang === 'es' ? 'Guardado en el Sheet.' : 'Saved to the Sheet.');
         env.load(true);
       }).catch(function () { fail(S.lang === 'es' ? 'No se pudo conectar. Intenta de nuevo.' : 'Could not connect. Try again.'); });
