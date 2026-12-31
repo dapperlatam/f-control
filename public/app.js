@@ -305,7 +305,8 @@
     var status = (S.busy ? t.updating : t.updated + asOfBogota + t.tz) + (D.source === 'sample' ? t.sample : '');
 
     var h = '';
-    h += '<div class="head"><div class="tt"><button class="burger" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><h1>' + t.title + '</h1><div class="when">' + t.showing + esc(when) + '</div>' +
+    h += '<div class="mbar"><button class="burger" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>';
+    h += '<div class="head"><div class="tt"><div><h1>' + t.title + '</h1><div class="when">' + t.showing + esc(when) + '</div>' +
       '<div class="stat"><span role="status">' + esc(status) + '</span><button class="rf" data-a="refresh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"></path></svg>' + t.refresh + '</button></div></div></div>' +
       '<div class="ctl"><div class="seg"><button data-a="theme" data-v="light" aria-label="' + t.light + '" title="' + t.light + '"' + (S.theme === 'light' ? ' class="on"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path></svg></button><button data-a="theme" data-v="dark" aria-label="' + t.dark + '" title="' + t.dark + '"' + (S.theme === 'dark' ? ' class="on"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button></div>' +
       '<div class="seg" title="' + t.trm + ' ' + nf(D.trm, 2) + '"><button data-a="cur" data-v="USD"' + (!cop ? ' class="on"' : '') + '>USD</button><button data-a="cur" data-v="COP"' + (cop ? ' class="on"' : '') + '>COP</button></div></div></div>';
@@ -333,15 +334,22 @@
 
   function shell(inner) {
     var t = T[S.lang], closed = S.nav === 'closed', nav = t.nav;
-    var item = function (label, on) { return on ? '<a class="on" href="/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12l9-8 9 8M5 10v10h14V10"></path></svg>' + label + '</a>' : ''; };
-    return '<div class="app' + (closed ? ' nav-closed' : '') + '"><aside class="side"><div class="logo"><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>' +
-      '<nav class="nav">' + item(nav[0], true) +
-      '<span class="nv"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"></path></svg>' + nav[1] + '<small>' + t.soon + '</small></span>' +
-      '<span class="nv"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>' + nav[2] + '<small>' + t.soon + '</small></span></nav><div class="sp"></div>' +
+    var ic = {
+      home: '<path d="M3 12l9-8 9 8M5 10v10h14V10"></path>',
+      inc: '<path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"></path>',
+      gas: '<path d="M3 6h18M3 12h18M3 18h18"></path>'
+    };
+    var svg = function (k) { return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic[k] + '</svg>'; };
+    var arrow = closed ? '<path d="M5 12h14M13 6l6 6-6 6"></path>' : '<path d="M19 12H5M11 6l-6 6 6 6"></path>';
+    return '<div class="app' + (closed ? ' nav-closed' : '') + '"><aside class="side"><div class="sh"><div class="logo"><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>' +
+      '<button class="tg" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + arrow + '</svg></button></div>' +
+      '<nav class="nav"><a class="on" href="/" title="' + nav[0] + '">' + svg('home') + '<span class="lb">' + nav[0] + '</span></a>' +
+      '<span class="nv" title="' + nav[1] + ' (' + t.soon.toLowerCase() + ')">' + svg('inc') + '<span class="lb">' + nav[1] + '</span><small>' + t.soon + '</small></span>' +
+      '<span class="nv" title="' + nav[2] + ' (' + t.soon.toLowerCase() + ')">' + svg('gas') + '<span class="lb">' + nav[2] + '</span><small>' + t.soon + '</small></span></nav><div class="sp"></div>' +
       (S.menu ? '<div class="menu"><button class="btn" data-a="theme" data-v="' + (S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? t.toLight : t.toDark) + '</button>' +
         '<div class="lg">' + t.lang + '<div class="seg"><button data-a="lang" data-v="es"' + (S.lang === 'es' ? ' class="on"' : '') + '>ES</button><button data-a="lang" data-v="en"' + (S.lang === 'en' ? ' class="on"' : '') + '>EN</button></div></div>' +
         '<button class="out" data-a="logout">' + t.logout + '</button></div>' : '') +
-      '<button class="who" data-a="menu"><span class="av">WS</span><span class="nm"><b>Wendy Sánchez</b><span>' + t.menuBtn + '</span></span></button></aside>' +
+      '<button class="who" data-a="menu" title="Wendy Sánchez"><span class="av">WS</span><span class="nm"><b>Wendy Sánchez</b><span>' + t.menuBtn + '</span></span></button></aside>' +
       '<div class="scrim" data-a="nav"></div><main class="main"><div class="wrap">' + inner + '</div></main></div>';
   }
 
