@@ -19,7 +19,7 @@ async function build() {
     const E = { keys: ek, all: [18, 20, 23, 27, 29, 30, 31, 30, 31, 31, 31, 28], sel: [11, 12, 15, 17, 18, 19, 19, 19, 20, 20, 21, 21] };
     const st = ['En negociación', 'En negociación', 'En negociación', 'Perdido'], pae = ['Con PAE', 'Sin PAE', 'No aplica', ''];
     const deals = s.deals.map((d, i) => ({ row: i + 5, cuenta: d[0], region: d[1], comercial: d[2], tipo: d[3], propuesto: d[4], meses: d[5], firmado: 0, estado: st[i % 4], pae: pae[i % 4], sinPae: i % 4 === 0 ? Math.round(d[4] * 0.7) : 0, inicio: i % 3 === 0 ? '' : '2026-' + String(1 + (i % 11)).padStart(2, '0') + '-10', cierre: i % 4 === 3 ? '2026-' + String(3 + (i % 9)).padStart(2, '0') + '-20' : '', comentarios: i % 4 === 3 ? 'Sin presupuesto este año' : '' }));
-    const C = [['Afidro', '2026-03-01', '', '2027-02-01', 12, 'USD', 1700, 'Nuevo'], ['BDO Colombia Renovación #1', '2026-03-01', '2026-02-20', '2027-03-31', 13, 'COP', 7019708, 'Renovación'], ['Procuraduría', '2026-12-31', '2026-12-15', '2027-12-31', 12, 'COP', 40000000, 'Nuevo'], ['Philip Morris Colombia Renovación #2', '2026-12-01', '2026-12-04', '2027-11-01', 12, 'COP', 4450413, 'Renovación'], ['Nutresa', '2026-10-01', '', '', 0, '', 0, 'Nuevo']].map((c) => ({ cliente: c[0], estado: 'Activo', inicio: c[1], firma: c[2], fin: c[3], meses: c[4], moneda: c[5], mensual: c[6], tipo: c[7] }));
+    const C = [['Afidro', '2026-03-01', '', '2027-02-01', 12, 'USD', 1700, 'Nuevo'], ['BDO Colombia', '2026-03-01', '2026-02-20', '2027-03-31', 13, 'COP', 7019708, 'Renovación'], ['Procuraduría', '2026-12-31', '2026-12-15', '2027-12-31', 12, 'COP', 40000000, 'Nuevo'], ['Philip Morris Colombia', '2026-12-01', '2026-12-04', '2027-11-01', 12, 'COP', 4450413, 'Renovación'], ['Nutresa', '2026-10-01', '', '', 0, '', 0, 'Nuevo']].map((c) => ({ cliente: c[0], estado: 'Activo', inicio: c[1], firma: c[2], fin: c[3], meses: c[4], moneda: c[5], mensual: c[6], tipo: c[7], renovN: c[7] === 'Renovación' ? 1 : 0, pae: c[0] === 'Afidro' || c[0] === 'Nutresa' ? 'Con PAE' : 'Sin PAE' }));
     return { source: 'sample', trm: s.trm, G: s.G, I, E, C, deals };
   }
   const id = process.env.SHEET_MAESTRO_ID;
@@ -39,8 +39,8 @@ async function build() {
   let C = null;
   if (process.env.SHEET_INGRESOS_ID) {
     try {
-      const c = await batchGet(process.env.SHEET_INGRESOS_ID, ['Contratos!A6:T200']);
-      C = parseContratos(c['Contratos!A6:T200']);
+      const c = await batchGet(process.env.SHEET_INGRESOS_ID, ['Contratos!A6:V200']);
+      C = parseContratos(c['Contratos!A6:V200']);
     } catch (e) { C = null; }
   }
   let E = null;

@@ -64,13 +64,21 @@ function parseNegociacion(rows) {
   }));
 }
 
-// Contratos!A6:T -> contratos (valor mensual y meses; el monto total lo calcula el sitio)
+// Contratos!A6:V -> contratos. El nombre se limpia ("Coca Cola Renovación # 2" -> "Coca Cola", renovación 2);
+// el monto total lo calcula el sitio (valor mensual por meses).
 function parseContratos(rows) {
-  return rows.filter((r) => r[0] && String(r[0]).trim()).map((r) => ({
-    cliente: String(r[0]).trim(), estado: r[1] || '', firma: isoDate(r[2]), inicio: isoDate(r[3]), fin: isoDate(r[4]),
-    meses: num(r[5]), moneda: String(r[7] || '').trim().toUpperCase(), mensual: num(r[10]),
-    tipo: String(r[19] || '').trim() || (/renovaci/i.test(r[0]) ? 'Renovación' : 'Nuevo'),
-  }));
+  return rows.filter((r) => r[0] && String(r[0]).trim()).map((r) => {
+    const raw = String(r[0]).trim();
+    const m = raw.match(/\s*renovaci[oó]n\s*#?\s*(\d+)?\s*$/i);
+    const nombre = m ? raw.slice(0, m.index).trim() : raw;
+    const tipo = String(r[19] || '').trim() || (m ? 'Renovación' : 'Nuevo');
+    const nr = num(r[21]) || (m && m[1] ? +m[1] : 0);
+    return {
+      cliente: nombre, estado: r[1] || '', firma: isoDate(r[2]), inicio: isoDate(r[3]), fin: isoDate(r[4]),
+      meses: num(r[5]), moneda: String(r[7] || '').trim().toUpperCase(), mensual: num(r[10]),
+      tipo, renovN: /renov/i.test(tipo) ? nr : 0, pae: String(r[20] || '').trim(),
+    };
+  });
 }
 
 // 'Datos equipo'!A3:AB69 -> { keys:[202601,...], all:[n,...], sel:[n,...] } (solo conteos, sin nombres)
