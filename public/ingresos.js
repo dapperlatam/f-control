@@ -1,52 +1,83 @@
-/* Pestaña Ingresos: Resumen de ingresos, Cierres del mes y Negociación.
+/* Pestaña Ingresos: Resumen, Cierres y Negociación (las subpestañas viven en el menú lateral).
    Se apoya en app.js (estado S, datos D, formato de dinero, tooltips). */
 (function () {
+  var PS = 10; // filas por página
+
   var L = {
     es: {
-      title: 'Ingresos', subs: ['Resumen', 'Cierres', 'Negociación', 'Facturación', 'Escenarios'], soon: 'Pronto',
-      grains: ['Mes', 'Trimestre', 'Semestre', 'Año'], q: 'T', s: 'S', all: 'Todos', allf: 'Todas',
-      kCaus: 'Ingreso causado', kArr: 'ARR del último mes', kClose: 'Contratos cerrados', kPipe: 'En negociación',
-      tCaus: 'Ingreso que se reconoce mes a mes desde el inicio del servicio: valor del contrato dividido entre sus meses. No es plata recibida ni facturada.',
-      tArr: 'Ingreso causado del último mes del periodo multiplicado por 12.',
-      tClose: 'Contratos cuya firma cae en el periodo. Si la firma aún no está en el Sheet se usa el inicio del servicio.',
-      tPipe: 'Valor propuesto de las cuentas que hoy están en negociación (no incluye perdidas ni cerradas).',
+      title: 'Ingresos', soon: 'Pronto', grains: ['Mes', 'Trimestre', 'Semestre', 'Año'], q: 'T', s: 'S', all: 'Todos', allf: 'Todas',
+      // Resumen
+      qCaus: '¿Cuánto ingresamos?', qFac: '¿Cuánto de lo que ingresó se facturó?', qRec: '¿Cuánto de lo facturado ya entró?', qCob: '¿Cuánto nos deben?', qArr: '¿A qué ritmo vamos?',
+      nCaus: 'Ingreso causado', nFac: 'Ingreso facturado', nRec: 'Ingreso recaudado', nCob: 'Ingreso por cobrar', nArr: 'ARR',
+      noFac: 'sin datos aún', arrSub: function (m) { return 'ARR de ' + m; },
+      tCaus: function (a, b) { return 'Es el ingreso que corresponde al servicio ya prestado, se haya facturado o cobrado, o no. Ejemplo: un contrato de ' + a + ' a 12 meses causa ' + b + ' cada mes.'; },
+      tFac: function (a) { return 'Parte del ingreso causado que ya tiene factura enviada. Ejemplo: en enero se causaron ' + a + '; si ya enviaste la factura por ese valor, está facturado; si todavía no, está causado pero sin facturar. Aún no hay valores de facturas en el Sheet.'; },
+      tRec: function (a) { return 'Plata de esas facturas que ya entró al banco. Ejemplo: se facturaron ' + a + ' en enero y el cliente pagó en marzo: se causó y se facturó en enero, y se recaudó en marzo. Aún no hay valores de facturas en el Sheet.'; },
+      tCob: function (a, b, d) { return 'Lo facturado menos lo recaudado. Ejemplo: facturaste ' + a + ' y el cliente ha pagado ' + b + ': quedan ' + d + ' por cobrar. Aún no hay valores de facturas en el Sheet.'; },
+      tArr: function (a, b) { return 'Es el ingreso causado del último mes con ingresos multiplicado por 12: a qué ritmo anual vamos hoy. Ejemplo: si el mes causó ' + a + ', el ARR es ' + b + '.'; },
       monthly: 'Ingreso causado por mes', byClient: 'Desagregación por cliente', client: 'Cliente', country: 'País', total: 'Total', share: '% del periodo',
-      noInc: 'No hay ingreso causado en este periodo.', cashNote: 'Facturado, recaudado y por cobrar aparecerán cuando las facturas tengan valor en el Sheet (pestaña Facturación).',
-      cl: 'Cierres del periodo', clSub: 'Contratos firmados en el periodo seleccionado.', type: 'Tipo', sign: 'Firma', start: 'Inicio servicio', end: 'Fin contrato', months: 'Meses', cur: 'Moneda', amount: 'Monto total del contrato',
-      nuevo: 'Nuevo', ren: 'Renovación', nuevos: 'Nuevos', rens: 'Renovaciones', noClose: 'No hay contratos cerrados en este periodo.', noSign: 'sin firma en el Sheet: se usa el inicio',
+      noInc: 'No hay ingreso causado en este periodo.', search: 'Buscar cliente', allCountries: 'Todos los países',
+      // Cierres
+      cl: 'Cierres del periodo', clSub: 'Contratos firmados en el periodo seleccionado.',
+      qN: '¿Cuántos contratos cerramos?', qNn: '¿Cuántos fueron nuevos?', qNr: '¿Cuántos fueron renovaciones?', qNp: '¿Cuántos incluyen PAE?', qNv: '¿Por cuánto valor cerramos?',
+      nN: 'Contratos cerrados', nNn: 'Cierres nuevos', nNr: 'Cierres de renovación', nNp: 'Cierres con PAE', nNv: 'Valor total cerrado',
+      tN: 'Contratos cuya firma cae en el periodo. Si la firma aún no está en el Sheet se usa el inicio del servicio. Ejemplo: si en diciembre se firmaron 3 contratos, aquí salen 3.',
+      tNn: 'Contratos de clientes que firman con Dapper por primera vez. Ejemplo: Procuraduría.', tNr: 'Contratos de clientes que ya tenían contrato y lo renovaron. Ejemplo: Coca-Cola renovó su contrato anual.',
+      tNp: 'Cierres que incluyen un Public Affairs Engineer (PAE) dedicado al cliente.', tNv: 'Suma del monto total de los contratos del periodo (valor mensual por meses), en la moneda que elijas arriba.',
+      type: 'Tipo', renN: 'N° renovación', sign: 'Firma', start: 'Inicio servicio', end: 'Fin contrato', months: 'Meses', cur: 'Moneda', amount: 'Monto total del contrato', pae: 'PAE',
+      nuevo: 'Nuevo', ren: 'Renovación', nuevos: 'Nuevos', rens: 'Renovaciones', conPae: 'Con PAE', sinPae: 'Sin PAE', noClose: 'No hay contratos cerrados con estos filtros.', noSign: 'sin firma en el Sheet: se usa el inicio del servicio',
       noData: 'Todavía no hay contratos en el archivo de ingresos.', noDeals: 'Todavía no hay datos de negociación en el archivo de ingresos.',
-      active: 'En negociación', lost: 'Perdidos', accounts: 'Cuentas', latam: 'LATAM', region: 'Región', seller: 'Comercial', pae: 'PAE', proposed: 'Valor propuesto', altPae: 'Alternativa sin PAE', startN: 'Inicio negociación', endN: 'Cierre negociación', comments: 'Comentarios',
-      fType: 'Tipo', fRegion: 'Región', fSeller: 'Comercial', fPae: 'PAE', status: 'Estado', account: 'Cuenta', mths: 'Meses',
+      // Negociación
+      active: 'En negociación', lost: 'Perdidos', region: 'Región', seller: 'Comercial', proposed: 'Valor propuesto', altPae: 'Alternativa sin PAE', startN: 'Inicio negociación', endN: 'Cierre negociación', comments: 'Comentarios',
+      fType: 'Tipo', fRegion: 'Región', fSeller: 'Comercial', fPae: 'PAE', account: 'Cuenta', mths: 'Meses',
+      qA: '¿Cuántas cuentas hay en negociación?', qAl: '¿Cuántas son LATAM?', qAt: '¿Cuántas son nuevas y cuántas renovaciones?', qAv: '¿Cuánto valor hay en juego?',
+      qP: '¿Cuántas cuentas perdimos?',
+      nA: 'Cuentas en negociación', nP: 'Cuentas perdidas', nAl: 'Cuentas con cobertura LATAM', nAt: 'Nuevas / Renovaciones', nAv: 'Valor propuesto total',
+      tA: 'Cuentas que hoy están negociando con el equipo comercial, con los filtros que elijas.', tAl: 'Cuentas cuya cobertura propuesta es todo Latinoamérica.', tAt: 'Cuántas son clientes nuevos y cuántas renuevan un contrato existente.', tAv: 'Suma del valor propuesto (el primero que aparece en la tabla). No suma la alternativa sin PAE.',
       line: 'Negociaciones a lo largo del año', lineSub: 'Cuentas abiertas al cierre de cada mes y cuentas perdidas en el mes, según las fechas de inicio y cierre de negociación.',
       open: 'Abiertas', lostM: 'Perdidas en el mes', noDate: function (n) { return n + (n === 1 ? ' cuenta no tiene' : ' cuentas no tienen') + ' fecha de inicio y no entra en esta gráfica.'; },
-      noneLost: 'No hay cuentas perdidas registradas.', noneNeg: 'No hay cuentas en negociación con estos filtros.', soonTxt: 'Esta subpestaña se construye en la siguiente fase.', unit: function (c) { return c; }
+      noneLost: 'No hay cuentas perdidas con estos filtros.', noneNeg: 'No hay cuentas en negociación con estos filtros.', showing: function (a, b, n) { return 'Mostrando ' + a + ' a ' + b + ' de ' + n; }, noDates: 'Aún no hay fechas de negociación en el Sheet.'
     },
     en: {
-      title: 'Revenue', subs: ['Overview', 'Closed deals', 'Negotiation', 'Invoicing', 'Scenarios'], soon: 'Soon',
-      grains: ['Month', 'Quarter', 'Half', 'Year'], q: 'Q', s: 'H', all: 'All', allf: 'All',
-      kCaus: 'Accrued revenue', kArr: 'ARR of the last month', kClose: 'Closed contracts', kPipe: 'In negotiation',
-      tCaus: 'Revenue recognized month by month from the service start: contract value divided by its months. It is not cash received or invoiced.',
-      tArr: 'Accrued revenue of the last month in the period times 12.',
-      tClose: 'Contracts signed in the period. If the signing date is not in the Sheet yet, the service start is used.',
-      tPipe: 'Proposed value of accounts currently in negotiation (excludes lost and closed).',
+      title: 'Revenue', soon: 'Soon', grains: ['Month', 'Quarter', 'Half', 'Year'], q: 'Q', s: 'H', all: 'All', allf: 'All',
+      qCaus: 'How much did we earn?', qFac: 'How much of it was invoiced?', qRec: 'How much of the invoiced amount has come in?', qCob: 'How much are we owed?', qArr: 'What pace are we on?',
+      nCaus: 'Accrued revenue', nFac: 'Invoiced revenue', nRec: 'Collected revenue', nCob: 'Receivable revenue', nArr: 'ARR',
+      noFac: 'no data yet', arrSub: function (m) { return 'ARR of ' + m; },
+      tCaus: function (a, b) { return 'Revenue for service already delivered, whether or not it was invoiced or collected. Example: a ' + a + ' contract over 12 months accrues ' + b + ' per month.'; },
+      tFac: function (a) { return 'Part of the accrued revenue that already has an invoice sent. Example: ' + a + ' accrued in January; if you already sent the invoice for that amount it is invoiced, otherwise it is accrued but not invoiced. There are no invoice values in the Sheet yet.'; },
+      tRec: function (a) { return 'Cash from those invoices already in the bank. Example: ' + a + ' invoiced in January and paid in March: accrued and invoiced in January, collected in March. There are no invoice values in the Sheet yet.'; },
+      tCob: function (a, b, d) { return 'Invoiced minus collected. Example: you invoiced ' + a + ' and the client has paid ' + b + ': ' + d + ' is receivable. There are no invoice values in the Sheet yet.'; },
+      tArr: function (a, b) { return 'Accrued revenue of the last month with revenue times 12: the annual pace today. Example: if the month accrued ' + a + ', ARR is ' + b + '.'; },
       monthly: 'Accrued revenue by month', byClient: 'Breakdown by client', client: 'Client', country: 'Country', total: 'Total', share: '% of period',
-      noInc: 'No accrued revenue in this period.', cashNote: 'Invoiced, collected and receivable will appear once invoices have values in the Sheet (Invoicing tab).',
-      cl: 'Closed in the period', clSub: 'Contracts signed in the selected period.', type: 'Type', sign: 'Signed', start: 'Service start', end: 'Contract end', months: 'Months', cur: 'Currency', amount: 'Total contract value',
-      nuevo: 'New', ren: 'Renewal', nuevos: 'New', rens: 'Renewals', noClose: 'No contracts closed in this period.', noSign: 'no signing date in the Sheet: service start used',
+      noInc: 'No accrued revenue in this period.', search: 'Search client', allCountries: 'All countries',
+      cl: 'Closed in the period', clSub: 'Contracts signed in the selected period.',
+      qN: 'How many contracts did we close?', qNn: 'How many were new?', qNr: 'How many were renewals?', qNp: 'How many include PAE?', qNv: 'What was the closed value?',
+      nN: 'Closed contracts', nNn: 'New closings', nNr: 'Renewal closings', nNp: 'Closings with PAE', nNv: 'Total closed value',
+      tN: 'Contracts signed in the period. If the signing date is not in the Sheet yet, the service start is used. Example: 3 contracts signed in December show 3.',
+      tNn: 'Contracts from clients signing with Dapper for the first time. Example: Procuraduría.', tNr: 'Contracts from clients that already had one and renewed. Example: Coca-Cola renewed its annual contract.',
+      tNp: 'Closings that include a dedicated Public Affairs Engineer (PAE).', tNv: 'Sum of the total contract value (monthly value times months), in the currency selected above.',
+      type: 'Type', renN: 'Renewal no.', sign: 'Signed', start: 'Service start', end: 'Contract end', months: 'Months', cur: 'Currency', amount: 'Total contract value', pae: 'PAE',
+      nuevo: 'New', ren: 'Renewal', nuevos: 'New', rens: 'Renewals', conPae: 'With PAE', sinPae: 'Without PAE', noClose: 'No contracts closed with these filters.', noSign: 'no signing date in the Sheet: service start used',
       noData: 'There are no contracts in the revenue file yet.', noDeals: 'There is no negotiation data in the revenue file yet.',
-      active: 'In negotiation', lost: 'Lost', accounts: 'Accounts', latam: 'LATAM', region: 'Region', seller: 'Salesperson', pae: 'PAE', proposed: 'Proposed value', altPae: 'Alternative without PAE', startN: 'Negotiation start', endN: 'Negotiation close', comments: 'Comments',
-      fType: 'Type', fRegion: 'Region', fSeller: 'Salesperson', fPae: 'PAE', status: 'Status', account: 'Account', mths: 'Months',
+      active: 'In negotiation', lost: 'Lost', region: 'Region', seller: 'Salesperson', proposed: 'Proposed value', altPae: 'Alternative without PAE', startN: 'Negotiation start', endN: 'Negotiation close', comments: 'Comments',
+      fType: 'Type', fRegion: 'Region', fSeller: 'Salesperson', fPae: 'PAE', account: 'Account', mths: 'Months',
+      qA: 'How many accounts are in negotiation?', qAl: 'How many are LATAM?', qAt: 'How many are new and how many renewals?', qAv: 'How much value is at stake?',
+      qP: 'How many accounts did we lose?',
+      nA: 'Accounts in negotiation', nP: 'Lost accounts', nAl: 'Accounts with LATAM coverage', nAt: 'New / Renewals', nAv: 'Total proposed value',
+      tA: 'Accounts currently negotiating with the sales team, with the filters you choose.', tAl: 'Accounts whose proposed coverage is all of Latin America.', tAt: 'How many are new clients and how many renew an existing contract.', tAv: 'Sum of the proposed value (the first one in the table). It does not add the alternative without PAE.',
       line: 'Negotiations through the year', lineSub: 'Accounts open at the end of each month and accounts lost in the month, based on negotiation start and close dates.',
       open: 'Open', lostM: 'Lost in the month', noDate: function (n) { return n + (n === 1 ? ' account has' : ' accounts have') + ' no start date and are left out of this chart.'; },
-      noneLost: 'No lost accounts recorded.', noneNeg: 'No accounts in negotiation with these filters.', soonTxt: 'This sub-tab is built in the next phase.'
+      noneLost: 'No lost accounts with these filters.', noneNeg: 'No accounts in negotiation with these filters.', showing: function (a, b, n) { return 'Showing ' + a + ' to ' + b + ' of ' + n; }, noDates: 'There are no negotiation dates in the Sheet yet.'
     }
   };
 
-  function ig(S) { if (!S.ig) S.ig = { sub: 'res', g: 'm', idx: null, year: null, tipo: 'all', ctipo: 'all', reg: 'all', com: 'all', pae: 'all', est: 'act' }; return S.ig; }
-
+  function ig(S) { if (!S.ig) S.ig = { sub: 'res', g: 'a', idx: null, year: null, tipo: 'all', ctipo: 'all', cpae: 'all', reg: 'all', com: 'all', pae: 'all', est: 'act', q: '', cty: 'all', pc: 0, pk: 0, pn: 0 }; return S.ig; }
+  window.IngSub = function (S) { return ig(S).sub; };
   window.IngAct = function (S, k, v) {
     var o = ig(S);
+    if (k === 'pc' || k === 'pk' || k === 'pn') { o[k] = +v; return; }
     if (k === 'g') { o.g = v; o.idx = null; } else if (k === 'idx' || k === 'year') o[k] = +v; else o[k] = v;
+    o.pc = 0; o.pk = 0; o.pn = 0;
   };
 
   function dim(y, m) { return new Date(y, m, 0).getDate(); }
@@ -54,14 +85,14 @@
 
   window.IngView = function (c) {
     var S = c.S, D = c.D, F = c.F, es = S.lang === 'es', t = L[S.lang], esc = c.esc, nf = c.nf, o = ig(S), TR = D.trm;
-    var MN = c.MS[S.lang], ML_ = c.ML[S.lang];
+    var MN = c.MS[S.lang], ML_ = c.ML[S.lang], cop = F.cop;
     var asY = +D.asOf.slice(0, 4), asM = +D.asOf.slice(5, 7);
-    // Años disponibles
     var ys = {}; ys[asY] = 1;
     D.I.forEach(function (r) { ys[r[0]] = 1; });
     (D.C || []).forEach(function (x) { [x.firma, x.inicio].forEach(function (d) { if (d) ys[+d.slice(0, 4)] = 1; }); });
     (D.deals || []).forEach(function (x) { [x.inicio, x.cierre].forEach(function (d) { if (d) ys[+d.slice(0, 4)] = 1; }); });
-    var yl = Object.keys(ys).map(Number).sort();
+    var y0 = Math.min.apply(null, Object.keys(ys).map(Number)), yl = []; for (var yy = y0; yy <= asY; yy++) yl.push(yy);
+    Object.keys(ys).map(Number).forEach(function (y) { if (yl.indexOf(y) < 0) yl.push(y); }); yl.sort();
     if (o.year === null || yl.indexOf(o.year) < 0) o.year = asY;
     var Y = o.year;
     var nIdx = { m: 12, q: 4, s: 2, a: 1 }[o.g];
@@ -69,34 +100,31 @@
     var per = { m: [o.idx, o.idx], q: [o.idx * 3, o.idx * 3 + 2], s: [o.idx * 6, o.idx * 6 + 5], a: [0, 11] }[o.g];
     var from = iso(Y, per[0] + 1, 1), to = iso(Y, per[1] + 1, dim(Y, per[1] + 1));
     var inPer = function (d) { return d && d >= from && d <= to; };
-    var span = o.g === 'a' ? String(Y) : o.g === 'm' ? ML_[per[0]] + ' ' + (es ? 'de ' : '') + Y : ML_[per[0]] + (es ? ' a ' : ' to ') + ML_[per[1]] + (es ? ' de ' : ' ') + Y;
+    var spanTxt = o.g === 'a' ? String(Y) : o.g === 'm' ? ML_[per[0]] + ' ' + (es ? 'de ' : '') + Y : ML_[per[0]] + (es ? ' a ' : ' to ') + ML_[per[1]] + (es ? ' de ' : ' ') + Y;
 
-    var h = '';
-    h += c.head(t.title, span);
+    var h = c.head(t.title, spanTxt);
 
-    // Subpestañas
-    var keys = ['res', 'cier', 'neg', 'fac', 'esc'];
-    h += '<div class="subs">' + keys.map(function (k, i) {
-      var live = i < 3;
-      return live ? '<button class="sb' + (o.sub === k ? ' on' : '') + '" data-a="ig" data-k="sub" data-v="' + k + '">' + t.subs[i] + '</button>' : '<span class="sb off">' + t.subs[i] + '<small>' + t.soon + '</small></span>';
-    }).join('') + '</div>';
-
-    // Selector de periodo (no se usa en Negociación)
     var chip = function (label, on, k, v) { return '<button class="chip' + (on ? ' on' : '') + '" data-a="ig" data-k="' + k + '" data-v="' + v + '">' + label + '</button>'; };
     var opts = o.g === 'm' ? MN.map(function (m, i) { return chip(m, i === o.idx, 'idx', i); }) : o.g === 'q' ? [0, 1, 2, 3].map(function (i) { return chip(t.q + (i + 1), i === o.idx, 'idx', i); }) : o.g === 's' ? [0, 1].map(function (i) { return chip(t.s + (i + 1), i === o.idx, 'idx', i); }) : [];
     var gr = ['m', 'q', 's', 'a'].map(function (g, i) { return '<button data-a="ig" data-k="g" data-v="' + g + '"' + (o.g === g ? ' class="on"' : '') + '>' + t.grains[i] + '</button>'; }).join('');
-    var yc = yl.length > 1 ? '<div class="chips">' + yl.map(function (y) { return chip(y, y === Y, 'year', y); }).join('') + '</div>' : '';
-    var perBar = '<div class="per"><div class="seg">' + gr + '</div><div class="chips">' + opts.join('') + '</div>' + yc + '</div>';
+    var yc = '<div class="chips">' + yl.map(function (y) { return chip(y, y === Y, 'year', y); }).join('') + '</div>';
+    var perBar = '<div class="per ip"><div class="seg">' + gr + '</div>' + yc + '<div class="chips">' + opts.join('') + '</div></div>';
 
-    var kpi = function (q, v, s, tp, side) { return '<div class="kc"><div class="kb st"><span class="kq">' + q + '</span><span class="kv">' + v + '</span><span class="ks">' + esc(s) + '</span></div><span class="kt">' + c.tip(tp, side) + '</span></div>'; };
-    var cop = F.cop;
+    var kpi = function (q, v, s, tp, side, dim_) { return '<div class="kc"><div class="kb st"><span class="kq">' + q + '</span><span class="kv' + (dim_ ? ' dm' : '') + '">' + v + '</span><span class="ks">' + esc(s) + '</span></div><span class="kt">' + c.tip(tp, side) + '</span></div>'; };
     var money = function (cc) { return F.money(cc); };
     var toCop = function (amt, cur) { return cur === 'USD' ? amt * TR : amt; };
     var exact = function (amt, cur) { return (cur === 'USD' ? 'US$ ' : 'COP ') + nf(Math.round(amt), 0); };
     var badge = function (tp) { return '<span class="bd ' + (/renov/i.test(tp) ? 'ren' : 'nue') + '">' + (/renov/i.test(tp) ? t.ren : t.nuevo) + '</span>'; };
     var fmtD = function (d) { return d ? (+d.slice(8)) + ' ' + MN[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '—'; };
+    var pager = function (total, page, key) {
+      var n = Math.ceil(total / PS); if (n <= 1) return '';
+      var a = page * PS + 1, b = Math.min(total, a + PS - 1), btns = '';
+      btns += '<button class="chip pg" data-a="ig" data-k="' + key + '" data-v="' + Math.max(0, page - 1) + '"' + (page === 0 ? ' disabled' : '') + ' aria-label="‹">‹</button>';
+      for (var i = 0; i < n; i++) btns += chip(i + 1, i === page, key, i).replace('class="chip', 'class="chip pg');
+      btns += '<button class="chip pg" data-a="ig" data-k="' + key + '" data-v="' + Math.min(n - 1, page + 1) + '"' + (page >= n - 1 ? ' disabled' : '') + ' aria-label="›">›</button>';
+      return '<div class="pgr"><span class="mu">' + t.showing(a, b, total) + '</span><div class="chips">' + btns + '</div></div>';
+    };
 
-    // Contratos y negociaciones
     var C = D.C, deals = D.deals;
     var contr = (C || []).map(function (x) {
       var monto = x.meses > 0 || x.mensual > 0 ? x.mensual * Math.max(x.meses, 1) : null;
@@ -104,8 +132,8 @@
       return { x: x, cd: cd, sinFirma: !x.firma, monto: monto, cop: monto === null ? null : toCop(monto, x.moneda) };
     });
     var closed = contr.filter(function (r) { return inPer(r.cd); });
-    var pipe = (deals || []).filter(function (d) { return d.estado === 'En negociación'; });
 
+    /* ---------- Resumen ---------- */
     if (o.sub === 'res') {
       var months = []; for (var i = per[0]; i <= per[1]; i++) months.push(i);
       var yearM = Array(12).fill(0), cli = {};
@@ -113,64 +141,85 @@
         if (r[0] !== Y) return; var cc = r[5] || r[4] * TR; yearM[r[1] - 1] += cc;
         if (r[1] - 1 >= per[0] && r[1] - 1 <= per[1]) { var k = r[2]; if (!cli[k]) cli[k] = { n: k, p: r[3], v: 0 }; cli[k].v += cc; }
       });
-      var caus = months.reduce(function (a, i) { return a + yearM[i]; }, 0), arr = yearM[per[1]] * 12;
-      var closedV = closed.reduce(function (a, r) { return a + (r.cop || 0); }, 0);
-      var pipeV = pipe.reduce(function (a, d) { return a + d.propuesto; }, 0) * TR;
-      h += '<div class="kpis">' + kpi(t.kCaus, money(caus), span, t.tCaus, 'l') + kpi(t.kArr, money(arr), ML_[per[1]] + ' × 12', t.tArr, 'l') +
-        kpi(t.kClose, String(closed.length), closed.length ? money(closedV) : '—', t.tClose, 'r') + kpi(t.kPipe, deals ? String(pipe.length) : '—', deals ? money(pipeV) : '', t.tPipe, 'r') + '</div>';
-      // Barras mensuales del año
+      var caus = months.reduce(function (a, i2) { return a + yearM[i2]; }, 0);
+      var lastM = per[1]; for (var j = per[1]; j >= per[0]; j--) { if (yearM[j] > 0) { lastM = j; break; } }
+      var arr = yearM[lastM] * 12;
+      var ex = F.money(12000 * TR), ex1 = F.money(1000 * TR), ex3 = F.money(3000 * TR), ex2 = F.money(2000 * TR);
+      h += perBar;
+      h += '<div class="kpis k5">' +
+        kpi(t.qCaus, money(caus), t.nCaus + ' · ' + spanTxt, t.tCaus(ex, ex1), 'l') +
+        kpi(t.qFac, '—', t.nFac + ' · ' + spanTxt + ' (' + t.noFac + ')', t.tFac(ex1), 'l', true) +
+        kpi(t.qRec, '—', t.nRec + ' · ' + spanTxt + ' (' + t.noFac + ')', t.tRec(ex1), 'l', true) +
+        kpi(t.qCob, '—', t.nCob + ' · ' + spanTxt + ' (' + t.noFac + ')', t.tCob(ex3, ex2, ex1), 'r', true) +
+        kpi(t.qArr, money(arr), t.nArr + ' · ' + ML_[lastM] + ' ' + Y, t.tArr(ex1, F.money(12000 * TR)), 'r') + '</div>';
       var mx = Math.max.apply(null, [1].concat(yearM)), bars = '<svg viewBox="0 0 1000 250" class="bb" role="img" aria-label="' + esc(t.monthly) + '"><line x1="0" y1="200" x2="1000" y2="200" style="stroke:var(--ln)"></line>';
-      MN.forEach(function (m, i) {
-        var x = 30 + i * 80, hh = Math.round(yearM[i] / mx * 160), on = i >= per[0] && i <= per[1];
-        if (yearM[i] > 0) bars += '<rect x="' + (x) + '" y="' + (200 - hh) + '" width="50" height="' + hh + '" rx="4" style="fill:' + (on ? 'var(--ac)' : 'var(--g)') + '"></rect><text x="' + (x + 25) + '" y="' + (192 - hh) + '" text-anchor="middle" font-size="13" style="fill:var(--tx)">' + F.num(yearM[i]) + '</text>';
+      MN.forEach(function (m, i3) {
+        var x = 30 + i3 * 80, hh = Math.round(yearM[i3] / mx * 160), on = i3 >= per[0] && i3 <= per[1];
+        if (yearM[i3] > 0) bars += '<rect x="' + x + '" y="' + (200 - hh) + '" width="50" height="' + hh + '" rx="4" style="fill:' + (on ? 'var(--ac)' : 'var(--g)') + '"></rect><text x="' + (x + 25) + '" y="' + (192 - hh) + '" text-anchor="middle" font-size="13" style="fill:var(--tx)">' + F.num(yearM[i3]) + '</text>';
         bars += '<text x="' + (x + 25) + '" y="226" text-anchor="middle" font-size="13" style="fill:var(--mu)">' + m + '</text>';
       });
       h += '<div class="card"><h2>' + t.monthly + ' ' + Y + '</h2><div class="sub">' + (cop ? 'COP M' : 'US$ ' + (es ? 'miles' : 'k')) + '</div>' + (yearM.some(function (v) { return v > 0; }) ? bars + '</svg>' : '<div class="empty">' + t.noInc + '</div>') + '</div>';
-      var rows = Object.keys(cli).map(function (k) { return cli[k]; }).sort(function (a, b) { return b.v - a.v; });
-      var tb = rows.map(function (r) { return '<tr><td>' + esc(r.n) + '</td><td>' + esc(r.p) + '</td><td class="r">' + money(r.v) + '</td><td class="r">' + (caus ? nf(r.v / caus * 100, 1) + '%' : '') + '</td></tr>'; }).join('');
-      h += '<div class="card"><h2>' + t.byClient + '</h2><div class="sub">' + esc(span) + '</div>' + (rows.length ? '<div class="tw"><table><thead><tr><th>' + t.client + '</th><th>' + t.country + '</th><th class="r">' + t.kCaus + '</th><th class="r">' + t.share + '</th></tr></thead><tbody>' + tb + '<tr class="tot"><td>' + t.total + '</td><td></td><td class="r">' + money(caus) + '</td><td class="r">100%</td></tr></tbody></table></div>' : '<div class="empty">' + t.noInc + '</div>') + '<div class="pnote">' + t.cashNote + '</div></div>';
+      // Tabla por cliente: buscador, país y paginación
+      var all = Object.keys(cli).map(function (k) { return cli[k]; }).sort(function (a, b) { return b.v - a.v; });
+      var countries = {}; all.forEach(function (r) { if (r.p) countries[r.p] = 1; });
+      var rows = all.filter(function (r) { return (o.cty === 'all' || r.p === o.cty) && (!o.q || r.n.toLowerCase().indexOf(o.q.toLowerCase()) >= 0); });
+      var totF = rows.reduce(function (a, r) { return a + r.v; }, 0);
+      if (o.pc * PS >= rows.length) o.pc = 0;
+      var page = rows.slice(o.pc * PS, o.pc * PS + PS);
+      var tb = page.map(function (r) { return '<tr><td>' + esc(r.n) + '</td><td>' + esc(r.p) + '</td><td class="r">' + money(r.v) + '</td><td class="r">' + (caus ? nf(r.v / caus * 100, 1) + '%' : '') + '</td></tr>'; }).join('');
+      var flt = '<div class="fl"><label class="sl"><span>' + t.search + '</span><input type="search" data-ig="q" value="' + esc(o.q) + '" placeholder="' + t.client + '"></label>' +
+        '<label class="sl"><span>' + t.country + '</span><select data-ig="cty"><option value="all">' + t.allCountries + '</option>' + Object.keys(countries).sort().map(function (k) { return '<option' + (o.cty === k ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label></div>';
+      h += '<div class="card"><h2>' + t.byClient + '</h2><div class="sub">' + esc(spanTxt) + '</div>' + (all.length ? flt + '<div class="tw"><table><thead><tr><th>' + t.client + '</th><th>' + t.country + '</th><th class="r">' + t.nCaus + '</th><th class="r">' + t.share + '</th></tr></thead><tbody>' + tb + '<tr class="tot"><td>' + t.total + ' (' + rows.length + ')</td><td></td><td class="r">' + money(totF) + '</td><td class="r">' + (caus ? nf(totF / caus * 100, 1) + '%' : '') + '</td></tr></tbody></table></div>' + pager(rows.length, o.pc, 'pc') : '<div class="empty">' + t.noInc + '</div>') + '</div>';
     }
 
+    /* ---------- Cierres ---------- */
     if (o.sub === 'cier') {
       var isRen = function (r) { return /renov/i.test(r.x.tipo); };
-      var nN = closed.filter(function (r) { return !isRen(r); }).length, nR = closed.length - nN;
-      var fl2 = closed.filter(function (r) { return o.ctipo === 'all' || (o.ctipo === 'ren') === isRen(r); }).sort(function (a, b) { return (a.cd || '') < (b.cd || '') ? -1 : 1; });
+      var fl2 = closed.filter(function (r) { return (o.ctipo === 'all' || (o.ctipo === 'ren') === isRen(r)) && (o.cpae === 'all' || (o.cpae === 'con') === (r.x.pae === 'Con PAE')); }).sort(function (a, b) { return (a.cd || '') < (b.cd || '') ? -1 : 1; });
+      var nN = fl2.filter(function (r) { return !isRen(r); }).length, nR = fl2.length - nN, nP = fl2.filter(function (r) { return r.x.pae === 'Con PAE'; }).length;
       var tot = fl2.reduce(function (a, r) { return a + (r.cop || 0); }, 0);
       h += perBar;
-      h += '<div class="fl"><div class="seg">' + [['all', t.all + ' (' + closed.length + ')'], ['nue', t.nuevos + ' (' + nN + ')'], ['ren', t.rens + ' (' + nR + ')']].map(function (x) { return '<button data-a="ig" data-k="ctipo" data-v="' + x[0] + '"' + (o.ctipo === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>';
+      var sg = function (k, cur, items) { return '<div class="seg">' + items.map(function (x) { return '<button data-a="ig" data-k="' + k + '" data-v="' + x[0] + '"' + (cur === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>'; };
+      h += '<div class="fl">' + sg('ctipo', o.ctipo, [['all', t.all], ['nue', t.nuevos], ['ren', t.rens]]) + sg('cpae', o.cpae, [['all', t.all + ' PAE'], ['con', t.conPae], ['sin', t.sinPae]]) + '</div>';
+      h += '<div class="kpis k5">' + kpi(t.qN, String(fl2.length), t.nN + ' · ' + spanTxt, t.tN, 'l') + kpi(t.qNn, String(nN), t.nNn + ' · ' + spanTxt, t.tNn, 'l') + kpi(t.qNr, String(nR), t.nNr + ' · ' + spanTxt, t.tNr, 'l') +
+        kpi(t.qNp, String(nP), t.nNp + ' · ' + spanTxt, t.tNp, 'r') + kpi(t.qNv, fl2.length ? money(tot) : '—', t.nNv + ' · ' + spanTxt, t.tNv, 'r') + '</div>';
       if (!C) h += '<div class="card"><div class="empty">' + t.noData + '</div></div>';
       else {
-        var body = fl2.map(function (r) {
+        if (o.pk * PS >= fl2.length) o.pk = 0;
+        var pg = fl2.slice(o.pk * PS, o.pk * PS + PS);
+        var body = pg.map(function (r) {
           var x = r.x;
-          return '<tr><td>' + esc(x.cliente) + '</td><td>' + badge(x.tipo) + '</td><td>' + (r.sinFirma ? '<span class="mu" title="' + esc(t.noSign) + '">*</span>' : fmtD(x.firma)) + '</td><td>' + fmtD(x.inicio) + '</td><td>' + fmtD(x.fin) + '</td><td class="r">' + (x.meses || '—') + '</td><td>' + (x.moneda || '—') + '</td><td class="r">' + (r.monto === null ? '—' : exact(r.monto, x.moneda)) + '</td></tr>';
+          return '<tr><td>' + esc(x.cliente) + '</td><td>' + badge(x.tipo) + '</td><td class="r">' + (isRen(r) ? x.renovN || '—' : '') + '</td><td>' + (x.pae ? (x.pae === 'Con PAE' ? '<b>' + t.conPae + '</b>' : t.sinPae) : '—') + '</td><td>' + (r.sinFirma ? '<span class="mu" title="' + esc(t.noSign) + '">*</span>' : fmtD(x.firma)) + '</td><td>' + fmtD(x.inicio) + '</td><td>' + fmtD(x.fin) + '</td><td class="r">' + (x.meses || '—') + '</td><td>' + (x.moneda || '—') + '</td><td class="r">' + (r.monto === null ? '—' : exact(r.monto, x.moneda)) + '</td></tr>';
         }).join('');
         var anySin = fl2.some(function (r) { return r.sinFirma; });
-        h += '<div class="card"><h2>' + t.cl + '</h2><div class="sub">' + t.clSub + '</div>' + (fl2.length ? '<div class="tw"><table><thead><tr><th>' + t.client + '</th><th>' + t.type + '</th><th>' + t.sign + '</th><th>' + t.start + '</th><th>' + t.end + '</th><th class="r">' + t.months + '</th><th>' + t.cur + '</th><th class="r">' + t.amount + '</th></tr></thead><tbody>' + body + '<tr class="tot"><td>' + t.total + ' (' + fl2.length + ')</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">' + F.big(tot) + '</td></tr></tbody></table></div>' : '<div class="empty">' + t.noClose + '</div>') + (anySin ? '<div class="pnote">* ' + t.noSign + '.</div>' : '') + '</div>';
+        h += '<div class="card"><h2>' + t.cl + '</h2><div class="sub">' + t.clSub + '</div>' + (fl2.length ? '<div class="tw"><table><thead><tr><th>' + t.client + '</th><th>' + t.type + '</th><th class="r">' + t.renN + '</th><th>' + t.pae + '</th><th>' + t.sign + '</th><th>' + t.start + '</th><th>' + t.end + '</th><th class="r">' + t.months + '</th><th>' + t.cur + '</th><th class="r">' + t.amount + '</th></tr></thead><tbody>' + body + '<tr class="tot"><td>' + t.total + ' (' + fl2.length + ')</td><td colspan="8"></td><td class="r">' + F.big(tot) + '</td></tr></tbody></table></div>' + pager(fl2.length, o.pk, 'pk') : '<div class="empty">' + t.noClose + '</div>') + (anySin ? '<div class="pnote">* ' + t.noSign + '.</div>' : '') + '</div>';
       }
     }
 
+    /* ---------- Negociación ---------- */
     if (o.sub === 'neg') {
       if (!deals) { h += '<div class="card"><div class="empty">' + t.noDeals + '</div></div>'; return h; }
       var isAct = o.est === 'act';
       var base = deals.filter(function (d) { return isAct ? d.estado === 'En negociación' : d.estado === 'Perdido'; });
       var uniq = function (f) { var s = {}; base.forEach(function (d) { if (d[f]) s[d[f]] = 1; }); return Object.keys(s).sort(); };
-      var sel = function (k, lab, f, vals) { return '<label class="sl"><span>' + lab + '</span><select data-ig="' + k + '"><option value="all">' + t.allf + '</option>' + vals.map(function (v) { return '<option' + (o[k] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label>'; };
-      var shown = base.filter(function (d) { return (o.tipo === 'all' || d.tipo === o.tipo) && (o.reg === 'all' || d.region === o.reg) && (o.com === 'all' || d.comercial === o.com) && (o.pae === 'all' || (d.pae || '—') === o.pae); });
-      var tipoVals = ['Nuevo', 'Renovación'], paeVals = ['Con PAE', 'Sin PAE', 'No aplica'];
+      var sel = function (k, lab, vals) { return '<label class="sl"><span>' + lab + '</span><select data-ig="' + k + '"><option value="all">' + t.allf + '</option>' + vals.map(function (v) { return '<option' + (o[k] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label>'; };
+      var okF = function (d) { return (o.tipo === 'all' || d.tipo === o.tipo) && (o.reg === 'all' || d.region === o.reg) && (o.com === 'all' || d.comercial === o.com) && (o.pae === 'all' || (d.pae || '—') === o.pae); };
+      var shown = base.filter(okF);
       h += '<div class="fl"><div class="seg"><button data-a="ig" data-k="est" data-v="act"' + (isAct ? ' class="on"' : '') + '>' + t.active + ' (' + deals.filter(function (d) { return d.estado === 'En negociación'; }).length + ')</button><button data-a="ig" data-k="est" data-v="per"' + (!isAct ? ' class="on"' : '') + '>' + t.lost + ' (' + deals.filter(function (d) { return d.estado === 'Perdido'; }).length + ')</button></div>' +
-        sel('tipo', t.fType, 'tipo', tipoVals) + sel('reg', t.fRegion, 'region', uniq('region')) + sel('com', t.fSeller, 'comercial', uniq('comercial')) + sel('pae', t.fPae, 'pae', paeVals) + '</div>';
+        sel('tipo', t.fType, ['Nuevo', 'Renovación']) + sel('reg', t.fRegion, uniq('region')) + sel('com', t.fSeller, uniq('comercial')) + sel('pae', t.fPae, ['Con PAE', 'Sin PAE', 'No aplica']) + '</div>';
       var cnt = function (f) { return shown.filter(f).length; };
       var sumV = shown.reduce(function (a, d) { return a + d.propuesto; }, 0) * TR;
-      h += '<div class="kpis">' + kpi(t.accounts, String(shown.length), isAct ? t.active : t.lost, t.tPipe, 'l') + kpi(t.latam, String(cnt(function (d) { return d.region === 'LATAM'; })), es ? 'cuentas con cobertura LATAM' : 'accounts with LATAM coverage', t.tPipe, 'l') +
-        kpi(t.nuevos + ' / ' + t.rens, cnt(function (d) { return d.tipo === 'Nuevo'; }) + ' / ' + cnt(function (d) { return d.tipo === 'Renovación'; }), '', t.tPipe, 'r') + kpi(t.proposed, money(sumV), es ? 'suma del valor propuesto' : 'sum of proposed value', t.tPipe, 'r') + '</div>';
-      var rowsN = shown.map(function (d) {
+      h += '<div class="kpis">' + kpi(isAct ? t.qA : t.qP, String(shown.length), (isAct ? t.nA : t.nP), t.tA, 'l') + kpi(t.qAl, String(cnt(function (d) { return d.region === 'LATAM'; })), t.nAl, t.tAl, 'l') +
+        kpi(t.qAt, cnt(function (d) { return d.tipo === 'Nuevo'; }) + ' / ' + cnt(function (d) { return d.tipo === 'Renovación'; }), t.nAt, t.tAt, 'r') + kpi(t.qAv, money(sumV), t.nAv, t.tAv, 'r') + '</div>';
+      if (o.pn * PS >= shown.length) o.pn = 0;
+      var pgN = shown.slice(o.pn * PS, o.pn * PS + PS);
+      var rowsN = pgN.map(function (d) {
         return '<tr><td>' + esc(d.cuenta) + '</td><td>' + badge(d.tipo || 'Nuevo') + '</td><td>' + esc(d.region) + '</td><td>' + esc(d.comercial) + '</td><td>' + esc(d.pae || '—') + '</td><td class="r">US$ ' + nf(d.propuesto, 0) + '</td><td class="r">' + (d.sinPae ? 'US$ ' + nf(d.sinPae, 0) : '—') + '</td><td class="r">' + (d.meses || '—') + '</td><td>' + fmtD(d.inicio) + '</td>' + (isAct ? '' : '<td>' + fmtD(d.cierre) + '</td><td>' + esc(d.comentarios || '') + '</td>') + '</tr>';
       }).join('');
-      h += '<div class="card"><div class="tw">' + (shown.length ? '<table><thead><tr><th>' + t.account + '</th><th>' + t.type + '</th><th>' + t.region + '</th><th>' + t.seller + '</th><th>' + t.pae + '</th><th class="r">' + t.proposed + '</th><th class="r">' + t.altPae + '</th><th class="r">' + t.mths + '</th><th>' + t.startN + '</th>' + (isAct ? '' : '<th>' + t.endN + '</th><th>' + t.comments + '</th>') + '</tr></thead><tbody>' + rowsN + '<tr class="tot"><td>' + t.total + ' (' + shown.length + ')</td><td></td><td></td><td></td><td></td><td class="r">US$ ' + nf(sumV / TR, 0) + '</td><td colspan="' + (isAct ? 3 : 5) + '"></td></tr></tbody></table>' : '<div class="empty">' + (isAct ? t.noneNeg : t.noneLost) + '</div>') + '</div></div>';
-      // Línea de tiempo del año (según los filtros)
+      h += '<div class="card"><div class="tw">' + (shown.length ? '<table><thead><tr><th>' + t.account + '</th><th>' + t.type + '</th><th>' + t.region + '</th><th>' + t.seller + '</th><th>' + t.pae + '</th><th class="r">' + t.proposed + '</th><th class="r">' + t.altPae + '</th><th class="r">' + t.mths + '</th><th>' + t.startN + '</th>' + (isAct ? '' : '<th>' + t.endN + '</th><th>' + t.comments + '</th>') + '</tr></thead><tbody>' + rowsN + '<tr class="tot"><td>' + t.total + ' (' + shown.length + ')</td><td></td><td></td><td></td><td></td><td class="r">US$ ' + nf(sumV / TR, 0) + '</td><td colspan="' + (isAct ? 3 : 5) + '"></td></tr></tbody></table>' : '<div class="empty">' + (isAct ? t.noneNeg : t.noneLost) + '</div>') + '</div>' + pager(shown.length, o.pn, 'pn') + '</div>';
+      // Línea de tiempo del año (según los filtros de tipo, región, comercial y PAE)
       var nd = 0, openM = Array(12).fill(0), lostM = Array(12).fill(0);
-      var all = deals.filter(function (d) { return (o.tipo === 'all' || d.tipo === o.tipo) && (o.reg === 'all' || d.region === o.reg) && (o.com === 'all' || d.comercial === o.com) && (o.pae === 'all' || (d.pae || '—') === o.pae); });
-      all.forEach(function (d) {
+      deals.filter(okF).forEach(function (d) {
         if (!d.inicio) { nd++; return; }
         for (var m = 0; m < 12; m++) {
           var end = iso(Y, m + 1, dim(Y, m + 1));
@@ -179,15 +228,14 @@
         if (d.estado === 'Perdido' && d.cierre && +d.cierre.slice(0, 4) === Y) lostM[+d.cierre.slice(5, 7) - 1]++;
       });
       var mx2 = Math.max.apply(null, [1].concat(openM, lostM)), sv = '<svg viewBox="0 0 1000 260" class="bb" role="img" aria-label="' + esc(t.line) + '"><line x1="0" y1="200" x2="1000" y2="200" style="stroke:var(--ln)"></line>';
-      MN.forEach(function (m, i) {
-        var x = 22 + i * 80, h1 = Math.round(openM[i] / mx2 * 150), h2 = Math.round(lostM[i] / mx2 * 150);
-        if (openM[i]) sv += '<rect x="' + x + '" y="' + (200 - h1) + '" width="26" height="' + h1 + '" rx="3" style="fill:var(--ac)"></rect><text x="' + (x + 13) + '" y="' + (192 - h1) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + openM[i] + '</text>';
-        if (lostM[i]) sv += '<rect x="' + (x + 30) + '" y="' + (200 - h2) + '" width="26" height="' + h2 + '" rx="3" style="fill:var(--bad)"></rect><text x="' + (x + 43) + '" y="' + (192 - h2) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + lostM[i] + '</text>';
+      MN.forEach(function (m, i4) {
+        var x = 22 + i4 * 80, h1 = Math.round(openM[i4] / mx2 * 150), h2 = Math.round(lostM[i4] / mx2 * 150);
+        if (openM[i4]) sv += '<rect x="' + x + '" y="' + (200 - h1) + '" width="26" height="' + h1 + '" rx="3" style="fill:var(--ac)"></rect><text x="' + (x + 13) + '" y="' + (192 - h1) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + openM[i4] + '</text>';
+        if (lostM[i4]) sv += '<rect x="' + (x + 30) + '" y="' + (200 - h2) + '" width="26" height="' + h2 + '" rx="3" style="fill:var(--bad)"></rect><text x="' + (x + 43) + '" y="' + (192 - h2) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + lostM[i4] + '</text>';
         sv += '<text x="' + (x + 28) + '" y="224" text-anchor="middle" font-size="13" style="fill:var(--mu)">' + m + '</text>';
       });
       var anyV = openM.some(function (v) { return v; }) || lostM.some(function (v) { return v; });
-      h += '<div class="card"><h2>' + t.line + ' ' + Y + '</h2><div class="sub">' + t.lineSub + '</div><div class="leg2"><span><i style="background:var(--ac)"></i>' + t.open + '</span><span><i style="background:var(--bad)"></i>' + t.lostM + '</span></div>' + (anyV ? sv + '</svg>' : '<div class="empty">' + (es ? 'Aún no hay fechas de negociación en el Sheet.' : 'There are no negotiation dates in the Sheet yet.') + '</div>') + (nd ? '<div class="pnote">' + t.noDate(nd) + '</div>' : '') + '</div>';
-      h = h.replace('<div class="fl">', (yl.length > 1 ? '<div class="per">' + yc + '</div>' : '') + '<div class="fl">');
+      h += '<div class="card"><div class="lh"><div><h2>' + t.line + ' ' + Y + '</h2><div class="sub">' + t.lineSub + '</div></div>' + yc + '</div><div class="leg2"><span><i style="background:var(--ac)"></i>' + t.open + '</span><span><i style="background:var(--bad)"></i>' + t.lostM + '</span></div>' + (anyV ? sv + '</svg>' : '<div class="empty">' + t.noDates + '</div>') + (nd ? '<div class="pnote">' + t.noDate(nd) + '</div>' : '') + '</div>';
     }
     return h;
   };

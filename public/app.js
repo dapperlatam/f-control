@@ -92,7 +92,7 @@
   /* ---------- Estado ---------- */
   var ls = function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   var save = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
-  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), g: 'a', idx: 0, year: null, tab: 'ing', page: 'res', menu: false, nav: (window.innerWidth <= 860 ? 'closed' : ls('nav', 'open')), draft: '', answer: '', busy: false, touched: false };
+  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), g: 'a', idx: 0, year: null, tab: 'ing', page: 'res', ingOpen: true, menu: false, nav: (window.innerWidth <= 860 ? 'closed' : ls('nav', 'open')), draft: '', answer: '', busy: false, touched: false };
   var D = null, root = document.getElementById('root');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
@@ -351,7 +351,9 @@
   }
 
   function shell(inner) {
-    var t = T[S.lang], closed = S.nav === 'closed', nav = t.nav;
+    var t = T[S.lang], closed = S.nav === 'closed', nav = t.nav, es_ = S.lang === 'es';
+    var cur = window.IngSub ? window.IngSub(S) : 'res';
+    var subs = [['res', es_ ? 'Resumen' : 'Overview'], ['cier', es_ ? 'Cierres' : 'Closed deals'], ['neg', es_ ? 'Negociación' : 'Negotiation'], ['fac', es_ ? 'Facturación' : 'Invoicing', 1], ['esc', es_ ? 'Escenarios' : 'Scenarios', 1]];
     var ic = {
       home: '<path d="M3 12l9-8 9 8M5 10v10h14V10"></path>',
       inc: '<path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"></path>',
@@ -362,7 +364,8 @@
     return '<div class="app' + (closed ? ' nav-closed' : '') + '"><aside class="side"><div class="sh"><div class="logo"><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>' +
       '<button class="tg" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + arrow + '</svg></button></div>' +
       '<nav class="nav"><button class="nv' + (S.page === 'res' ? ' on' : '') + '" data-a="page" data-v="res" title="' + nav[0] + '">' + svg('home') + '<span class="lb">' + nav[0] + '</span></button>' +
-      '<button class="nv' + (S.page === 'ing' ? ' on' : '') + '" data-a="page" data-v="ing" title="' + nav[1] + '">' + svg('inc') + '<span class="lb">' + nav[1] + '</span></button>' +
+      '<button class="nv' + (S.page === 'ing' ? ' on' : '') + '" data-a="page" data-v="ing" title="' + nav[1] + '" aria-expanded="' + (S.page === 'ing' && S.ingOpen) + '">' + svg('inc') + '<span class="lb">' + nav[1] + '</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (S.page === 'ing' && S.ingOpen ? '<path d="M6 15l6-6 6 6"></path>' : '<path d="M6 9l6 6 6-6"></path>') + '</svg></button>' +
+      (S.page === 'ing' && S.ingOpen ? '<div class="subnav">' + subs.map(function (x) { return x[2] ? '<span class="sn off">' + x[1] + '<small>' + t.soon + '</small></span>' : '<button class="sn' + (cur === x[0] ? ' on' : '') + '" data-a="sub" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') +
       '<span class="nv" title="' + nav[2] + ' (' + t.soon.toLowerCase() + ')">' + svg('gas') + '<span class="lb">' + nav[2] + '</span><small>' + t.soon + '</small></span></nav><div class="sp"></div>' +
       (S.menu ? '<div class="menu"><button class="btn" data-a="theme" data-v="' + (S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? t.toLight : t.toDark) + '</button>' +
         '<div class="lg">' + t.lang + '<div class="seg"><button data-a="lang" data-v="es"' + (S.lang === 'es' ? ' class="on"' : '') + '>ES</button><button data-a="lang" data-v="en"' + (S.lang === 'en' ? ' class="on"' : '') + '>EN</button></div></div>' +
@@ -410,7 +413,8 @@
     else if (a === 'cur') { S.cur = v; save('cur', v); }
     else if (a === 'theme') { S.theme = v; save('theme', v); }
     else if (a === 'lang') { S.lang = v; save('lang', v); }
-    else if (a === 'page') { S.page = v; S.menu = false; if (window.innerWidth <= 860) S.nav = 'closed'; }
+    else if (a === 'page') { if (v === 'ing' && S.page === 'ing') S.ingOpen = !S.ingOpen; else { S.page = v; S.ingOpen = true; if (window.innerWidth <= 860 && v !== 'ing') S.nav = 'closed'; } S.menu = false; }
+    else if (a === 'sub') { S.page = 'ing'; window.IngAct(S, 'sub', v); S.menu = false; if (window.innerWidth <= 860) S.nav = 'closed'; }
     else if (a === 'ig') window.IngAct(S, el.dataset.k, v);
     else if (a === 'menu') S.menu = !S.menu;
     else if (a === 'nav') { S.nav = S.nav === 'closed' ? 'open' : 'closed'; if (window.innerWidth > 860) save('nav', S.nav); }
