@@ -36,3 +36,9 @@ Abre http://localhost:3000
 
 - La clave JSON de la cuenta de servicio es como una contraseña: no la pegues en chats ni la subas a GitHub. Solo va en las variables de Vercel.
 - Si se filtra: bórrala en Google Cloud y crea otra.
+
+
+## Pestaña Ingresos (fase 1, solo lectura)
+- Subpestañas: Resumen (causado, ARR, desagregación por cliente), Cierres (contratos del periodo, Nuevo / Renovación) y Negociación (en negociación y perdidos, filtros, gráfica del año).
+- Lee `Contratos!A6:T` (columna T = Tipo) y `Negociación!A5:M` del archivo Ingresos_Dapper (variable `SHEET_INGRESOS_ID`).
+- Facturación y Escenarios aparecen como "Pronto". La edición desde el sitio es la fase 2.
