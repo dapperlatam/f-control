@@ -41,4 +41,10 @@ Abre http://localhost:3000
 ## Pestaña Ingresos (fase 1, solo lectura)
 - Subpestañas en el menú lateral: Resumen (causado, facturado, recaudado, por cobrar, ARR; tabla por cliente paginada), Cierres (con PAE, tipo y número de renovación) y Negociación (en negociación y perdidos).
 - - Lee `Contratos!A6:V` (T = Tipo, U = PAE, V = N° renovación) y `Negociación!A5:M` del archivo Ingresos_Dapper (variable `SHEET_INGRESOS_ID`).
-- Facturación y Escenarios aparecen como "Pronto". La edición desde el sitio es la fase 2.
+
+
+## Edición de Negociación (fase 2)
+- Variable nueva en Vercel: `EDIT_PASSWORD` (clave de edición, aparte de `APP_PASSWORD`). Sin ella no aparece el botón Editar.
+- La cuenta de servicio debe ser **Editor** del archivo Ingresos_Dapper (el Maestro y los demás siguen en solo lectura).
+- Desde Negociación: nueva cuenta, editar, pasar a perdido (con motivo) y pasar a cerrado (crea la fila en Contratos con sus fórmulas).
+- Antes de escribir se verifica que la cuenta siga en la misma fila del Sheet.
