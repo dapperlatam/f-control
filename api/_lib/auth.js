@@ -59,8 +59,9 @@ function setEditCookie(res, token) {
   res.setHeader('Set-Cookie', `${ECOOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? EMAX : 0}${secure}`);
 }
 function checkEditPassword(pw) {
-  const real = process.env.EDIT_PASSWORD || '';
-  const a = Buffer.from(String(pw || '')), b = Buffer.from(real);
+  // Se ignoran espacios o saltos de línea al inicio y al final (suelen colarse al pegar la variable en Vercel)
+  const real = String(process.env.EDIT_PASSWORD || '').trim();
+  const a = Buffer.from(String(pw || '').trim()), b = Buffer.from(real);
   return real.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 module.exports = { isAuthed, setCookie, makeToken, checkPassword, isEditor, makeEditToken, setEditCookie, checkEditPassword };
