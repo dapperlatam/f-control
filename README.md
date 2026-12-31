@@ -39,6 +39,6 @@ Abre http://localhost:3000
 
 
 ## Pestaña Ingresos (fase 1, solo lectura)
-- Subpestañas: Resumen (causado, ARR, desagregación por cliente), Cierres (contratos del periodo, Nuevo / Renovación) y Negociación (en negociación y perdidos, filtros, gráfica del año).
-- Lee `Contratos!A6:T` (columna T = Tipo) y `Negociación!A5:M` del archivo Ingresos_Dapper (variable `SHEET_INGRESOS_ID`).
+- Subpestañas en el menú lateral: Resumen (causado, facturado, recaudado, por cobrar, ARR; tabla por cliente paginada), Cierres (con PAE, tipo y número de renovación) y Negociación (en negociación y perdidos).
+- - Lee `Contratos!A6:V` (T = Tipo, U = PAE, V = N° renovación) y `Negociación!A5:M` del archivo Ingresos_Dapper (variable `SHEET_INGRESOS_ID`).
 - Facturación y Escenarios aparecen como "Pronto". La edición desde el sitio es la fase 2.
