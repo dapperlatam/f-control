@@ -92,7 +92,7 @@
   /* ---------- Estado ---------- */
   var ls = function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   var save = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
-  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), g: 'a', idx: 0, year: null, tab: 'ing', menu: false, nav: (window.innerWidth <= 860 ? 'closed' : ls('nav', 'open')), draft: '', answer: '', busy: false, touched: false };
+  var S = { lang: ls('lang', 'es'), cur: ls('cur', 'COP'), theme: ls('theme', 'light'), g: 'a', idx: 0, year: null, tab: 'ing', page: 'res', menu: false, nav: (window.innerWidth <= 860 ? 'closed' : ls('nav', 'open')), draft: '', answer: '', busy: false, touched: false };
   var D = null, root = document.getElementById('root');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
@@ -165,13 +165,14 @@
     // Cifras del último mes cerrado (no dependen del filtro)
     var lc = yearData(cy), cm = lc.cli[ci], cn = Object.keys(cm).map(function (k) { return [k, cm[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
     var dealsOk = D.deals !== null && D.deals !== undefined;
+    var actD = dealsOk ? D.deals.filter(function (d) { return !d.estado || d.estado === 'En negociación'; }) : [];
 
     return {
       cy: cy, ci: ci, yl: yl, Y: Y, sched: sched, closedIdx: closedIdx, defM: defM, ms: ms, all: all, open: open, last: last,
       gas: Dy.gas, inc: Dy.inc, incU: Dy.incU, cli: Dy.cli, hasInc: Dy.hasInc, res: res, arr: arr,
       eAll: eAll, eSel: eSel, hasEq: hasEq, arrAll: arrAll, arrSel: arrSel, partial: partial, persLabel: persLabel,
       lastCli: cn.length, lastTop: cn.length ? cn[0] : null, lastUsd: lc.incU[ci],
-      dealsOk: dealsOk, pipeN: dealsOk ? D.deals.length : 0, pipeV: dealsOk ? D.deals.reduce(function (a, d) { return a + d.propuesto; }, 0) * D.trm : 0
+      dealsOk: dealsOk, pipeN: dealsOk ? actD.length : 0, pipeV: dealsOk ? actD.reduce(function (a, d) { return a + d.propuesto; }, 0) * D.trm : 0
     };
   }
 
@@ -360,8 +361,8 @@
     var arrow = closed ? '<path d="M5 12h14M13 6l6 6-6 6"></path>' : '<path d="M19 12H5M11 6l-6 6 6 6"></path>';
     return '<div class="app' + (closed ? ' nav-closed' : '') + '"><aside class="side"><div class="sh"><div class="logo"><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>' +
       '<button class="tg" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + arrow + '</svg></button></div>' +
-      '<nav class="nav"><a class="on" href="/" title="' + nav[0] + '">' + svg('home') + '<span class="lb">' + nav[0] + '</span></a>' +
-      '<span class="nv" title="' + nav[1] + ' (' + t.soon.toLowerCase() + ')">' + svg('inc') + '<span class="lb">' + nav[1] + '</span><small>' + t.soon + '</small></span>' +
+      '<nav class="nav"><button class="nv' + (S.page === 'res' ? ' on' : '') + '" data-a="page" data-v="res" title="' + nav[0] + '">' + svg('home') + '<span class="lb">' + nav[0] + '</span></button>' +
+      '<button class="nv' + (S.page === 'ing' ? ' on' : '') + '" data-a="page" data-v="ing" title="' + nav[1] + '">' + svg('inc') + '<span class="lb">' + nav[1] + '</span></button>' +
       '<span class="nv" title="' + nav[2] + ' (' + t.soon.toLowerCase() + ')">' + svg('gas') + '<span class="lb">' + nav[2] + '</span><small>' + t.soon + '</small></span></nav><div class="sp"></div>' +
       (S.menu ? '<div class="menu"><button class="btn" data-a="theme" data-v="' + (S.theme === 'dark' ? 'light' : 'dark') + '">' + (S.theme === 'dark' ? t.toLight : t.toDark) + '</button>' +
         '<div class="lg">' + t.lang + '<div class="seg"><button data-a="lang" data-v="es"' + (S.lang === 'es' ? ' class="on"' : '') + '>ES</button><button data-a="lang" data-v="en"' + (S.lang === 'en' ? ' class="on"' : '') + '>EN</button></div></div>' +
@@ -370,13 +371,31 @@
       '<div class="scrim" data-a="nav"></div><main class="main"><div class="wrap">' + inner + '</div></main></div>';
   }
 
+  function pageHead(title, whenTxt) {
+    var t = T[S.lang], es = S.lang === 'es', MN = MS[S.lang], cop = S.cur === 'COP', h = '';
+    var dp = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(D.updatedAt)).forEach(function (x) { dp[x.type] = x.value; });
+    var hh = +dp.hour, ap = dp.dayPeriod || 'AM';
+    var asOfBogota = dp.day + ' ' + MN[+dp.month - 1] + ' ' + dp.year + ', ' + (es ? hh + ':' + dp.minute + ' ' + (ap === 'AM' ? 'a. m.' : 'p. m.') : hh + ':' + dp.minute + ' ' + ap);
+    var status = (S.busy ? t.updating : t.updated + asOfBogota + t.tz) + (D.source === 'sample' ? t.sample : '');
+
+    var h = '';
+    h += '<div class="mbar"><button class="burger" data-a="nav" title="' + t.menu + '" aria-label="' + t.menu + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper"></div>';
+    h += '<div class="head"><div class="tt"><div><h1>' + title + '</h1><div class="when">' + t.showing + esc(whenTxt) + '</div>' +
+      '<div class="stat"><span role="status">' + esc(status) + '</span><button class="rf" data-a="refresh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"></path></svg>' + t.refresh + '</button></div></div></div>' +
+      '<div class="ctl"><div class="seg"><button data-a="theme" data-v="light" aria-label="' + t.light + '" title="' + t.light + '"' + (S.theme === 'light' ? ' class="on"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path></svg></button><button data-a="theme" data-v="dark" aria-label="' + t.dark + '" title="' + t.dark + '"' + (S.theme === 'dark' ? ' class="on"' : '') + '><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button></div>' +
+      '<div class="seg" title="' + t.trm + ' ' + nf(D.trm, 2) + '"><button data-a="cur" data-v="USD"' + (!cop ? ' class="on"' : '') + '>USD</button><button data-a="cur" data-v="COP"' + (cop ? ' class="on"' : '') + '>COP</button></div></div></div>';
+
+    return h;
+  }
+  function ctx() { return { S: S, D: D, T: T, F: fx(), esc: esc, nf: nf, tip: tip, MS: MS, ML: ML, head: pageHead }; }
+
   /* ---------- Render y eventos ---------- */
   function render() {
     document.documentElement.setAttribute('data-theme', S.theme);
     document.documentElement.lang = S.lang;
     if (!D) return;
     var m = document.querySelector('.main'), st = m ? m.scrollTop : 0;
-    root.innerHTML = shell(view());
+    root.innerHTML = shell(S.page === 'ing' && window.IngView ? window.IngView(ctx()) : view());
     var m2 = document.querySelector('.main'); if (m2) m2.scrollTop = st;
   }
 
@@ -391,6 +410,8 @@
     else if (a === 'cur') { S.cur = v; save('cur', v); }
     else if (a === 'theme') { S.theme = v; save('theme', v); }
     else if (a === 'lang') { S.lang = v; save('lang', v); }
+    else if (a === 'page') { S.page = v; S.menu = false; if (window.innerWidth <= 860) S.nav = 'closed'; }
+    else if (a === 'ig') window.IngAct(S, el.dataset.k, v);
     else if (a === 'menu') S.menu = !S.menu;
     else if (a === 'nav') { S.nav = S.nav === 'closed' ? 'open' : 'closed'; if (window.innerWidth > 860) save('nav', S.nav); }
     else if (a === 'refresh') { load(true); return; }
@@ -402,6 +423,7 @@
     }
     render();
   });
+  document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.ig; if (k) { window.IngAct(S, k, e.target.value); render(); } });
   document.addEventListener('input', function (e) { if (e.target.id === 'askq') S.draft = e.target.value; });
   document.addEventListener('submit', function (e) {
     if (e.target.id !== 'askf') return; e.preventDefault();
