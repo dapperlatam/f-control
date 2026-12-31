@@ -128,6 +128,7 @@ h2 { margin: 0; font-size: 22px; font-weight: 600; }
 .pp .leg .n { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .pp .leg .n i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .pp .leg .vv { font-size: 28px; font-weight: 600; }
+.why { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ln); font-size: 15px; line-height: 1.5; }
 .lscroll { overflow-x: auto; }
 .lscroll svg { display: block; margin-top: 24px; overflow: visible; width: 100%; min-width: 640px; }
 

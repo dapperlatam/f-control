@@ -25,9 +25,9 @@
       sub: function (unit) { return 'En ' + unit + '. Resaltado: el periodo que elegiste. Haz clic en un mes para verlo solo.'; },
       unitCop: 'millones de COP', unitUsd: 'miles de US$',
       noInc: 'Aún no hay ingresos cargados para este año.',
-      ppTitle: '¿Cuánto ingreso anual hay por cada persona?', ppSub: function (u, m) { return 'ARR por persona en el tiempo, en ' + u + '. Cifras a ' + m + '.'; },
-      ppAll: 'Todo el equipo', ppSel: 'Equipo Dapper',
-      ppTip: function (n, s, ej) { return 'Si repartimos el ingreso anual (ARR) entre quienes trabajan, cuánto toca por persona. Sirve para ver si el ingreso crece más rápido que el equipo.\n\nTodo el equipo: ' + n + ' personas. Equipo Dapper: ' + s + '.\n\n' + ej + ' No es lo que gana cada persona.'; },
+      ppTitle: '¿Cuánto ingreso anual hay por cada persona?', ppSub: function (u, m) { return 'ARR por persona en el tiempo, en ' + u + '. Abajo, de dónde sale: el ARR y las personas de cada mes. Cifras a ' + m + '.'; },
+      ppTip: function (n, ej) { return 'Si repartimos el ingreso anual (ARR) entre todas las personas que trabajaron ese mes (nómina y contratistas, incluidos los fundadores), cuánto toca por persona. Sirve para ver si el ingreso crece más rápido que el equipo.\n\nPersonas en el mes: ' + n + '.\n\n' + ej + ' No es lo que gana cada persona.'; },
+      ppArr: 'ARR del mes', ppPeople: 'Personas en el equipo', ppPer: 'ARR por persona', ppPeopleN: function (n) { return n + (n === 1 ? ' persona' : ' personas'); },
       ppNoEq: 'Falta la hoja "Datos equipo" en el Maestro financiero. Sin ella no se puede calcular el ARR por persona.',
       ppNoData: 'Aún no hay datos para este año.',
       lastNote: function (m) { return 'Último mes cerrado: ' + m + '. Estas cifras no cambian con el filtro.'; },
@@ -66,9 +66,9 @@
       sub: function (unit) { return 'In ' + unit + '. Highlighted: the period you chose. Click a month to see it alone.'; },
       unitCop: 'millions of COP', unitUsd: 'US$ thousands',
       noInc: 'No revenue loaded for this year yet.',
-      ppTitle: 'How much annual revenue is there per person?', ppSub: function (u, m) { return 'ARR per person over time, in ' + u + '. Figures as of ' + m + '.'; },
-      ppAll: 'Whole team', ppSel: 'Dapper team',
-      ppTip: function (n, s, ej) { return 'If we split annual revenue (ARR) among the people who work here, how much falls to each. It shows whether revenue grows faster than the team.\n\nWhole team: ' + n + ' people. Dapper team: ' + s + '.\n\n' + ej + ' It is not what each person earns.'; },
+      ppTitle: 'How much annual revenue is there per person?', ppSub: function (u, m) { return 'ARR per person over time, in ' + u + '. Below, where it comes from: ARR and people each month. Figures as of ' + m + '.'; },
+      ppTip: function (n, ej) { return 'If we split annual revenue (ARR) among everyone who worked that month (payroll and contractors, founders included), how much falls to each person. It shows whether revenue grows faster than the team.\n\nPeople in the month: ' + n + '.\n\n' + ej + ' It is not what each person earns.'; },
+      ppArr: 'ARR of the month', ppPeople: 'People on the team', ppPer: 'ARR per person', ppPeopleN: function (n) { return n + (n === 1 ? ' person' : ' people'); },
       ppNoEq: 'The "Datos equipo" sheet is missing in the financial master file. Without it ARR per person cannot be computed.',
       ppNoData: 'No data for this year yet.',
       lastNote: function (m) { return 'Latest closed month: ' + m + '. These figures do not change with the filter.'; },
@@ -266,34 +266,51 @@
     }).join('');
     var unit = cop ? t.unitCop : t.unitUsd;
 
-    // ARR por persona
+    // ARR por persona (todo el equipo): línea + de dónde sale (ARR y personas por mes)
     var cv = F.cv;
     var ppLast = last >= 0 ? last : M.closedIdx;
+    var pct = function (x) { return (x >= 0 ? '+' : '−') + nf(Math.abs(x) * 100, 1) + '%'; };
+    var driver = function (m) {
+      var pv = m - 1; if (pv < 0 || !(M.arr[m] > 0) || !(M.arr[pv] > 0) || !M.eAll[m] || !M.eAll[pv]) return '';
+      var a = M.arr[m] / M.arr[pv] - 1, pr = M.eAll[m] / M.eAll[pv] - 1, r = M.arrAll[m] / M.arrAll[pv] - 1, e = 0.0005;
+      var n0 = M.eAll[pv], n1 = M.eAll[m], dn = n1 - n0;
+      var up = r > e, dw = r < -e, aU = a > e, aD = a < -e, tU = dn > 0, tD = dn < 0, why;
+      if (!up && !dw) why = es ? 'se mantuvo: ingreso y equipo se movieron al mismo ritmo.' : 'stayed flat: revenue and team moved at the same pace.';
+      else if (aU && !tU && !tD) why = es ? 'porque creció el ingreso y el equipo se mantuvo.' : 'because revenue grew and the team stayed the same.';
+      else if (aD && !tU && !tD) why = es ? 'porque bajó el ingreso y el equipo se mantuvo.' : 'because revenue fell and the team stayed the same.';
+      else if (!aU && !aD && tU) why = es ? 'porque creció el equipo y el ingreso se mantuvo.' : 'because the team grew and revenue stayed the same.';
+      else if (!aU && !aD && tD) why = es ? 'porque se redujo el equipo y el ingreso se mantuvo.' : 'because the team shrank and revenue stayed the same.';
+      else if (aU && tD) why = es ? 'por las dos cosas: subió el ingreso y bajó el equipo.' : 'for both reasons: revenue rose and the team shrank.';
+      else if (aD && tU) why = es ? 'por las dos cosas: bajó el ingreso y creció el equipo.' : 'for both reasons: revenue fell and the team grew.';
+      else if (aU && tU) why = up ? (es ? 'porque el ingreso creció más rápido que el equipo.' : 'because revenue grew faster than the team.') : (es ? 'porque el equipo creció más rápido que el ingreso.' : 'because the team grew faster than revenue.');
+      else why = up ? (es ? 'porque el equipo se redujo más que el ingreso.' : 'because the team shrank more than revenue.') : (es ? 'porque el ingreso cayó más que el equipo.' : 'because revenue fell more than the team.');
+      return (es ? 'En ' + ML_[m] + ' el ARR por persona ' + (up ? 'subió ' : dw ? 'bajó ' : '') : 'In ' + ML_[m] + ' ARR per person ' + (up ? 'rose ' : dw ? 'fell ' : '')) + ((up || dw) ? pct(r) + ' frente a ' + ML_[pv] + ' (de ' + F.money(M.arrAll[pv]) + ' a ' + F.money(M.arrAll[m]) + '), ' : '') + why +
+        '\n' + (es ? 'ARR: ' : 'ARR: ') + pct(a) + ' (' + F.big(M.arr[pv]) + ' → ' + F.big(M.arr[m]) + ') · ' + (es ? 'Equipo: ' : 'Team: ') + (dn === 0 ? (es ? 'sin cambio' : 'no change') : (dn > 0 ? '+' : '−') + Math.abs(dn) + (es ? ' personas' : ' people')) + ' (' + n0 + ' → ' + n1 + ')';
+    };
     var lineChart = function () {
-      var series = [{ v: M.arrAll, c: 'var(--ac)', lab: 'var(--tx)', below: true }, { v: M.arrSel, c: 'var(--ok)', lab: 'var(--ok)', below: false }];
-      var vals = []; series.forEach(function (sr) { sr.v.forEach(function (x) { if (x !== null) vals.push(cv(x)); }); });
+      var vals = []; M.arrAll.forEach(function (x) { if (x !== null) vals.push(cv(x)); });
       if (!vals.length) return '<div class="empty">' + t.ppNoData + '</div>';
-      var mx = Math.max.apply(null, vals) * 1.08, X = function (i) { return Math.round(30 + i * (940 / 11)); }, Yp = function (x) { return Math.round(210 - cv(x) / mx * 195); };
-      var out = '<svg viewBox="0 0 1000 240" role="img" aria-label="' + esc(t.ppTitle) + '"><line x1="0" y1="210" x2="1000" y2="210" style="stroke:var(--ln)"></line>';
-      series.forEach(function (sr) {
-        var d = '', prev = false; sr.v.forEach(function (x, i) { if (x === null) { prev = false; return; } d += (prev ? 'L' : 'M') + X(i) + ' ' + Yp(x); prev = true; });
-        out += '<path d="' + d + '" style="fill:none;stroke:' + sr.c + ';stroke-width:3"></path>';
-      });
+      var mx = Math.max.apply(null, vals) * 1.1, X = function (i) { return Math.round(30 + i * (940 / 11)); }, Yp = function (x) { return Math.round(210 - cv(x) / mx * 190); };
+      var amax = Math.max.apply(null, [1].concat(M.arr.map(cv))), pmax = Math.max.apply(null, [1].concat(M.eAll.map(function (x) { return x || 0; })));
+      var out = '<svg viewBox="0 0 1000 472" role="img" aria-label="' + esc(t.ppTitle) + '"><line x1="0" y1="212" x2="1000" y2="212" style="stroke:var(--ln)"></line>';
+      var d = '', prev = false; M.arrAll.forEach(function (x, i) { if (x === null) { prev = false; return; } d += (prev ? 'L' : 'M') + X(i) + ' ' + Yp(x); prev = true; });
+      out += '<path d="' + d + '" style="fill:none;stroke:var(--ac);stroke-width:3"></path>';
+      out += '<text x="0" y="262" font-size="13" font-weight="600" style="fill:var(--mu)">' + esc(t.ppArr) + '</text><text x="0" y="372" font-size="13" font-weight="600" style="fill:var(--mu)">' + esc(t.ppPeople) + '</text>';
       MN.forEach(function (m, i) {
-        out += '<g>';
-        series.forEach(function (sr) {
-          var x = sr.v[i]; if (x === null) return;
-          var yy = Yp(x);
-          out += '<circle cx="' + X(i) + '" cy="' + yy + '" r="' + (i === ppLast ? 7 : 4) + '" style="fill:' + sr.c + '"><title>' + MN[i] + ' ' + Y + ': ' + F.money(x) + '</title></circle>' +
-            '<text x="' + X(i) + '" y="' + (sr.below ? yy + 22 : yy - 11) + '" text-anchor="middle" font-size="13" style="fill:' + sr.lab + '">' + F.num(x) + '</text>';
-        });
-        out += '<text x="' + X(i) + '" y="232" text-anchor="middle" font-size="13" style="fill:var(--mu)">' + m + '</text></g>';
+        var sel = i === ppLast, dr = driver(i), x = M.arrAll[i], ar = M.arr[i], pe = M.eAll[i];
+        out += '<g>' + (dr ? '<title>' + esc(dr) + '</title>' : '');
+        if (x !== null) out += '<circle cx="' + X(i) + '" cy="' + Yp(x) + '" r="' + (sel ? 7 : 4) + '" style="fill:var(--ac)"></circle><text x="' + X(i) + '" y="' + (Yp(x) - 12) + '" text-anchor="middle" font-size="13" style="fill:var(--tx)">' + F.num(x) + '</text>';
+        out += '<text x="' + X(i) + '" y="232" text-anchor="middle" font-size="13" style="fill:var(--mu)">' + m + '</text>';
+        if (ar > 0) { var h1 = Math.max(2, Math.round(cv(ar) / amax * 56)); out += '<rect x="' + (X(i) - 17) + '" y="' + (332 - h1) + '" width="34" height="' + h1 + '" rx="3" style="fill:' + (sel ? 'var(--ac)' : 'var(--g)') + '"></rect><text x="' + X(i) + '" y="' + (332 - h1 - 6) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + F.num(ar) + '</text>'; }
+        if (pe) { var h2 = Math.max(2, Math.round(pe / pmax * 56)); out += '<rect x="' + (X(i) - 17) + '" y="' + (442 - h2) + '" width="34" height="' + h2 + '" rx="3" style="fill:' + (sel ? 'var(--ok)' : 'var(--g)') + '"></rect><text x="' + X(i) + '" y="' + (442 - h2 - 6) + '" text-anchor="middle" font-size="12" style="fill:var(--tx)">' + pe + '</text>'; }
+        out += '<text x="' + X(i) + '" y="462" text-anchor="middle" font-size="13" style="fill:var(--mu)">' + m + '</text></g>';
       });
       return out + '</svg>';
     };
-    var pa = M.arrAll[ppLast], ps = M.arrSel[ppLast];
-    var ppEx = pa !== null && pa !== undefined && M.eAll[ppLast] ? (es ? 'Ejemplo: ' : 'Example: ') + F.big(M.arr[ppLast]) + ' ÷ ' + M.eAll[ppLast] + ' = ' + F.money(pa) + '.' : '';
-    var ppTipTxt = t.ppTip(M.eAll[ppLast] != null ? M.eAll[ppLast] : '—', M.eSel[ppLast] != null ? M.eSel[ppLast] : '—', ppEx);
+    var pa = M.arrAll[ppLast], pn = M.eAll[ppLast];
+    var ppEx = pa != null && pn ? (es ? 'Ejemplo: ' : 'Example: ') + F.big(M.arr[ppLast]) + ' ÷ ' + pn + ' = ' + F.money(pa) + '.' : '';
+    var ppTipTxt = t.ppTip(pn != null ? pn : '—', ppEx);
+    var ppWhy = driver(ppLast);
 
     // Cifras del último mes cerrado
     var cmName = ML_[M.ci] + ' ' + (es ? 'de ' : '') + M.cy;
@@ -322,8 +339,8 @@
     h += '<div class="card"><h2>' + t.chartTitle[ti] + '</h2><div class="sub">' + t.sub(unit) + '</div>' + (showBars ? '<div class="bars">' + bars + '</div>' : '<div class="empty">' + t.noInc + '</div>') + '</div>';
 
     h += '<div class="card"><div class="pp"><div class="l"><div class="tl"><h2>' + t.ppTitle + '</h2>' + tip(ppTipTxt) + '</div><div class="sub">' + t.ppSub(unit, ML_[ppLast] + ' ' + (es ? 'de ' : '') + Y) + '</div></div>' +
-      '<div class="leg"><div><div class="n"><i style="background:var(--ac)"></i>' + t.ppAll + '</div><div class="vv">' + (pa != null ? F.money(pa) : '—') + '</div></div><div><div class="n"><i style="background:var(--ok)"></i>' + t.ppSel + '</div><div class="vv">' + (ps != null ? F.money(ps) : '—') + '</div></div></div></div>' +
-      (M.hasEq ? '<div class="lscroll">' + lineChart() + '</div>' : '<div class="empty">' + t.ppNoEq + '</div>') + '</div>';
+      '<div class="leg"><div><div class="n"><i style="background:var(--ac)"></i>' + t.ppPer + '</div><div class="vv">' + (pa != null ? F.money(pa) : '—') + '</div></div><div><div class="n"><i style="background:var(--ok)"></i>' + t.ppPeople + '</div><div class="vv">' + (pn != null ? pn : '—') + '</div></div></div></div>' +
+      (M.hasEq ? '<div class="lscroll">' + lineChart() + '</div>' + (ppWhy ? '<div class="why">' + esc(ppWhy).replace(/\n/g, '<br>') + '</div>' : '') : '<div class="empty">' + t.ppNoEq + '</div>') + '</div>';
 
     h += '<div class="lastc"><div class="nt">' + t.lastNote(cmName) + '</div><div class="three">' +
       '<div><div class="q"><span class="t">' + t.qCli + '</span>' + tip(t.tipCli(cmName)) + '</div><div class="n">' + (M.lastCli ? M.lastCli : '—') + '</div><div class="d">' + t.inMonth(ML_[M.ci]) + '</div></div>' +
