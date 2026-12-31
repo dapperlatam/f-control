@@ -76,8 +76,28 @@
   window.IngAct = function (S, k, v) {
     var o = ig(S);
     if (k === 'pc' || k === 'pk' || k === 'pn') { o[k] = +v; return; }
+    if (k === 'modal') { var mm = String(v || '').split(':'); o.modal = v ? { t: mm[0], row: mm[1] ? +mm[1] : 0 } : null; return; }
     if (k === 'g') { o.g = v; o.idx = null; } else if (k === 'idx' || k === 'year') o[k] = +v; else o[k] = v;
     o.pc = 0; o.pk = 0; o.pn = 0;
+  };
+
+  // Envío de formularios de edición (login de edición, nueva cuenta, editar, perdido, cerrado)
+  window.IngSubmit = function (form, env) {
+    var S = env.S, o = ig(S), kind = form.dataset.form, fd = {}, err = form.querySelector('.err'), btn = form.querySelector('button[type=submit]');
+    new FormData(form).forEach(function (v, k) { fd[k] = v; });
+    var fail = function (m) { if (err) err.textContent = m; if (btn) btn.disabled = false; };
+    if (btn) btn.disabled = true; if (err) err.textContent = '';
+    var url = '/api/negociacion', body;
+    if (kind === 'login') { url = '/api/edit-login'; body = { password: fd.password }; }
+    else if (kind === 'new') body = { action: 'create', data: fd };
+    else body = { action: { edit: 'update', lost: 'lost', close: 'close' }[kind], row: +form.dataset.row, expected: form.dataset.exp, data: fd };
+    fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) return fail(kind === 'login' ? (S.lang === 'es' ? 'Clave incorrecta.' : 'Wrong password.') : (x.j.error || 'Error'));
+        o.modal = null; o.flash = kind === 'login' ? '' : (S.lang === 'es' ? 'Guardado en el Sheet.' : 'Saved to the Sheet.');
+        env.load(true);
+      }).catch(function () { fail(S.lang === 'es' ? 'No se pudo conectar. Intenta de nuevo.' : 'Could not connect. Try again.'); });
   };
 
   function dim(y, m) { return new Date(y, m, 0).getDate(); }
@@ -211,12 +231,16 @@
       var sumV = shown.reduce(function (a, d) { return a + d.propuesto; }, 0) * TR;
       h += '<div class="kpis">' + kpi(isAct ? t.qA : t.qP, String(shown.length), (isAct ? t.nA : t.nP), t.tA, 'l') + kpi(t.qAl, String(cnt(function (d) { return d.region === 'LATAM'; })), t.nAl, t.tAl, 'l') +
         kpi(t.qAt, cnt(function (d) { return d.tipo === 'Nuevo'; }) + ' / ' + cnt(function (d) { return d.tipo === 'Renovación'; }), t.nAt, t.tAt, 'r') + kpi(t.qAv, money(sumV), t.nAv, t.tAv, 'r') + '</div>';
+      var ed = D.canEdit, T2 = es;
+      var tbar = '';
+      if (D.editOn) tbar = '<div class="tbar">' + (o.flash ? '<span class="ok">' + esc(o.flash) + '</span>' : '') + (ed ? '<button class="btn pr" data-a="ig" data-k="modal" data-v="new">+ ' + (T2 ? 'Nueva cuenta' : 'New account') + '</button><button class="btn" data-a="editoff">' + (T2 ? 'Salir de edición' : 'Exit editing') + '</button>' : '<button class="btn" data-a="ig" data-k="modal" data-v="login">' + (T2 ? 'Editar' : 'Edit') + '</button>') + '</div>';
+      h += tbar;
       if (o.pn * PS >= shown.length) o.pn = 0;
       var pgN = shown.slice(o.pn * PS, o.pn * PS + PS);
       var rowsN = pgN.map(function (d) {
-        return '<tr><td>' + esc(d.cuenta) + '</td><td>' + badge(d.tipo || 'Nuevo') + '</td><td>' + esc(d.region) + '</td><td>' + esc(d.comercial) + '</td><td>' + esc(d.pae || '—') + '</td><td class="r">US$ ' + nf(d.propuesto, 0) + '</td><td class="r">' + (d.sinPae ? 'US$ ' + nf(d.sinPae, 0) : '—') + '</td><td class="r">' + (d.meses || '—') + '</td><td>' + fmtD(d.inicio) + '</td>' + (isAct ? '' : '<td>' + fmtD(d.cierre) + '</td><td>' + esc(d.comentarios || '') + '</td>') + '</tr>';
+        return '<tr><td>' + esc(d.cuenta) + '</td><td>' + badge(d.tipo || 'Nuevo') + '</td><td>' + esc(d.region) + '</td><td>' + esc(d.comercial) + '</td><td>' + esc(d.pae || '—') + '</td><td class="r">US$ ' + nf(d.propuesto, 0) + '</td><td class="r">' + (d.sinPae ? 'US$ ' + nf(d.sinPae, 0) : '—') + '</td><td class="r">' + (d.meses || '—') + '</td><td>' + fmtD(d.inicio) + '</td>' + (isAct ? '' : '<td>' + fmtD(d.cierre) + '</td><td>' + esc(d.comentarios || '') + '</td>') + (ed ? '<td class="act"><button class="mini" data-a="ig" data-k="modal" data-v="edit:' + d.row + '">' + (T2 ? 'Editar' : 'Edit') + '</button>' + (isAct ? '<button class="mini" data-a="ig" data-k="modal" data-v="lost:' + d.row + '">' + (T2 ? 'Perdido' : 'Lost') + '</button><button class="mini ok" data-a="ig" data-k="modal" data-v="close:' + d.row + '">' + (T2 ? 'Cerrado' : 'Closed') + '</button>' : '') + '</td>' : '') + '</tr>';
       }).join('');
-      h += '<div class="card"><div class="tw">' + (shown.length ? '<table><thead><tr><th>' + t.account + '</th><th>' + t.type + '</th><th>' + t.region + '</th><th>' + t.seller + '</th><th>' + t.pae + '</th><th class="r">' + t.proposed + '</th><th class="r">' + t.altPae + '</th><th class="r">' + t.mths + '</th><th>' + t.startN + '</th>' + (isAct ? '' : '<th>' + t.endN + '</th><th>' + t.comments + '</th>') + '</tr></thead><tbody>' + rowsN + '<tr class="tot"><td>' + t.total + ' (' + shown.length + ')</td><td></td><td></td><td></td><td></td><td class="r">US$ ' + nf(sumV / TR, 0) + '</td><td colspan="' + (isAct ? 3 : 5) + '"></td></tr></tbody></table>' : '<div class="empty">' + (isAct ? t.noneNeg : t.noneLost) + '</div>') + '</div>' + pager(shown.length, o.pn, 'pn') + '</div>';
+      h += '<div class="card"><div class="tw">' + (shown.length ? '<table><thead><tr><th>' + t.account + '</th><th>' + t.type + '</th><th>' + t.region + '</th><th>' + t.seller + '</th><th>' + t.pae + '</th><th class="r">' + t.proposed + '</th><th class="r">' + t.altPae + '</th><th class="r">' + t.mths + '</th><th>' + t.startN + '</th>' + (isAct ? '' : '<th>' + t.endN + '</th><th>' + t.comments + '</th>') + (ed ? '<th></th>' : '') + '</tr></thead><tbody>' + rowsN + '<tr class="tot"><td>' + t.total + ' (' + shown.length + ')</td><td></td><td></td><td></td><td></td><td class="r">US$ ' + nf(sumV / TR, 0) + '</td><td colspan="' + ((isAct ? 3 : 5) + (ed ? 1 : 0)) + '"></td></tr></tbody></table>' : '<div class="empty">' + (isAct ? t.noneNeg : t.noneLost) + '</div>') + '</div>' + pager(shown.length, o.pn, 'pn') + '</div>';
       // Línea de tiempo del año (según los filtros de tipo, región, comercial y PAE)
       var nd = 0, openM = Array(12).fill(0), lostM = Array(12).fill(0);
       deals.filter(okF).forEach(function (d) {
@@ -237,6 +261,49 @@
       var anyV = openM.some(function (v) { return v; }) || lostM.some(function (v) { return v; });
       h += '<div class="card"><div class="lh"><div><h2>' + t.line + ' ' + Y + '</h2><div class="sub">' + t.lineSub + '</div></div>' + yc + '</div><div class="leg2"><span><i style="background:var(--ac)"></i>' + t.open + '</span><span><i style="background:var(--bad)"></i>' + t.lostM + '</span></div>' + (anyV ? sv + '</svg>' : '<div class="empty">' + t.noDates + '</div>') + (nd ? '<div class="pnote">' + t.noDate(nd) + '</div>' : '') + '</div>';
     }
-    return h;
+    return h + modalHtml(c, o, deals, TR);
   };
+
+  function modalHtml(c, o, deals, TR) {
+    if (!o.modal) return '';
+    var S = c.S, es = S.lang === 'es', esc = c.esc, m = o.modal, D = c.D;
+    var deal = (deals || []).filter(function (d) { return d.row === m.row; })[0] || {};
+    var f = function (lab, name, type, val, extra) { return '<label class="fd"><span>' + lab + '</span><input name="' + name + '" type="' + type + '" value="' + esc(val == null ? '' : val) + '" ' + (extra || '') + '></label>'; };
+    var sl = function (lab, name, opts, val) { return '<label class="fd"><span>' + lab + '</span><select name="' + name + '">' + opts.map(function (x) { return '<option' + (x[0] === val ? ' selected' : '') + ' value="' + esc(x[0]) + '">' + esc(x[1] || x[0]) + '</option>'; }).join('') + '</select></label>'; };
+    var regs = {}, coms = {}; ['LATAM', 'Colombia', 'México', 'Perú', 'Chile', 'Cono Sur'].forEach(function (r) { regs[r] = 1; });
+    (deals || []).forEach(function (d) { if (d.region) regs[d.region] = 1; if (d.comercial) coms[d.comercial] = 1; });
+    var dl = '<datalist id="dl-reg">' + Object.keys(regs).map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist><datalist id="dl-com">' + Object.keys(coms).sort().map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist>';
+    var tipoO = [['Nuevo', es ? 'Nuevo' : 'New'], ['Renovación', es ? 'Renovación' : 'Renewal']];
+    var paeO = [['', es ? 'Sin definir' : 'Not set'], ['Con PAE', es ? 'Con PAE' : 'With PAE'], ['Sin PAE', es ? 'Sin PAE' : 'Without PAE'], ['No aplica', es ? 'No aplica' : 'N/A']];
+    var btns = '<div class="mb"><span class="err" role="alert"></span><button type="button" class="btn" data-a="ig" data-k="modal" data-v="">' + (es ? 'Cancelar' : 'Cancel') + '</button><button type="submit" class="btn pr">' + (es ? 'Guardar' : 'Save') + '</button></div>';
+    var today = D.asOf, title, body, attrs = '';
+    var dealForm = function () {
+      return f(es ? 'Cuenta' : 'Account', 'cuenta', 'text', deal.cuenta, 'required maxlength="120"') + sl(es ? 'Tipo' : 'Type', 'tipo', tipoO, deal.tipo || 'Nuevo') +
+        f(es ? 'Región o cobertura' : 'Region or coverage', 'region', 'text', deal.region, 'list="dl-reg" maxlength="60"') + f(es ? 'Comercial' : 'Salesperson', 'comercial', 'text', deal.comercial, 'list="dl-com" maxlength="80"') +
+        f(es ? 'Valor propuesto (US$)' : 'Proposed value (US$)', 'propuesto', 'number', deal.propuesto || '', 'min="0" step="any" required') + f(es ? 'Meses' : 'Months', 'meses', 'number', deal.meses || 12, 'min="1" step="1"') +
+        sl('PAE', 'pae', paeO, deal.pae || '') + f(es ? 'Valor sin PAE (US$, opcional)' : 'Value without PAE (US$, optional)', 'sinPae', 'number', deal.sinPae || '', 'min="0" step="any"') +
+        f(es ? 'Inicio de la negociación' : 'Negotiation start', 'inicio', 'date', deal.inicio || '') + '<label class="fd wide"><span>' + (es ? 'Comentarios' : 'Comments') + '</span><textarea name="comentarios" rows="2" maxlength="500">' + esc(deal.comentarios || '') + '</textarea></label>';
+    };
+    if (m.t === 'login') {
+      title = es ? 'Clave de edición' : 'Editing password';
+      body = '<p class="mu">' + (es ? 'Escribe la clave de edición para crear y cambiar cuentas.' : 'Enter the editing password to create and change accounts.') + '</p>' + f(es ? 'Clave' : 'Password', 'password', 'password', '', 'required autocomplete="off"');
+      attrs = 'data-form="login"';
+    } else if (m.t === 'new') { title = es ? 'Nueva cuenta en negociación' : 'New account in negotiation'; body = '<div class="fg">' + dealForm().replace('name="inicio" type="date" value=""', 'name="inicio" type="date" value="' + today + '"') + '</div>' + dl; attrs = 'data-form="new"'; }
+    else if (m.t === 'edit') { title = (es ? 'Editar ' : 'Edit ') + esc(deal.cuenta || ''); body = '<div class="fg">' + dealForm() + '</div>' + dl; attrs = 'data-form="edit" data-row="' + m.row + '" data-exp="' + esc(deal.cuenta || '') + '"'; }
+    else if (m.t === 'lost') {
+      title = (es ? 'Pasar a perdido: ' : 'Mark as lost: ') + esc(deal.cuenta || '');
+      body = '<div class="fg">' + f(es ? 'Fecha de cierre' : 'Close date', 'cierre', 'date', today, 'required') + '<label class="fd wide"><span>' + (es ? '¿Por qué dijeron que no?' : 'Why did they say no?') + '</span><textarea name="comentarios" rows="3" maxlength="500">' + esc(deal.comentarios || '') + '</textarea></label></div>';
+      attrs = 'data-form="lost" data-row="' + m.row + '" data-exp="' + esc(deal.cuenta || '') + '"';
+    } else if (m.t === 'close') {
+      title = (es ? 'Pasar a cerrado: ' : 'Mark as closed: ') + esc(deal.cuenta || '');
+      var mens = deal.propuesto && deal.meses ? Math.round(deal.propuesto / deal.meses) : '';
+      body = '<p class="mu">' + (es ? 'Con estos datos se crea el contrato en la pestaña Contratos del Sheet.' : 'These details create the contract in the Contratos tab of the Sheet.') + '</p><div class="fg">' +
+        f(es ? 'Cliente' : 'Client', 'cliente', 'text', deal.cuenta, 'required maxlength="120"') + sl(es ? 'Tipo' : 'Type', 'tipo', tipoO, deal.tipo || 'Nuevo') +
+        f(es ? 'N° de renovación (solo renovaciones)' : 'Renewal no. (renewals only)', 'renovN', 'number', deal.tipo === 'Renovación' ? 1 : '', 'min="1" step="1"') + sl('PAE', 'pae', [['Sin PAE', es ? 'Sin PAE' : 'Without PAE'], ['Con PAE', es ? 'Con PAE' : 'With PAE']], deal.pae === 'Con PAE' ? 'Con PAE' : 'Sin PAE') +
+        f(es ? 'Fecha de firma' : 'Signing date', 'firma', 'date', today, 'required') + f(es ? 'Inicio del servicio' : 'Service start', 'inicio', 'date', '', 'required') + f(es ? 'Fin del contrato' : 'Contract end', 'fin', 'date', '', 'required') +
+        sl(es ? 'Moneda' : 'Currency', 'moneda', [['USD'], ['COP']], 'USD') + f(es ? 'Valor mensual (en esa moneda)' : 'Monthly value (in that currency)', 'mensual', 'number', mens, 'min="0" step="any" required') + '</div>';
+      attrs = 'data-form="close" data-row="' + m.row + '" data-exp="' + esc(deal.cuenta || '') + '"';
+    }
+    return '<div class="ov" role="dialog" aria-modal="true"><form class="md" ' + attrs + '><h2>' + title + '</h2>' + body + btns + '</form></div>';
+  }
 })();

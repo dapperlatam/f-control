@@ -419,6 +419,7 @@
     else if (a === 'menu') S.menu = !S.menu;
     else if (a === 'nav') { S.nav = S.nav === 'closed' ? 'open' : 'closed'; if (window.innerWidth > 860) save('nav', S.nav); }
     else if (a === 'refresh') { load(true); return; }
+    else if (a === 'editoff') { fetch('/api/edit-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"off":true}' }).then(function () { if (S.ig) S.ig.flash = ''; load(true); }); return; }
     else if (a === 'logout') { fetch('/api/logout', { method: 'POST' }).then(function () { location.href = '/login.html'; }); return; }
     else if (a === 'ex') {
       var M = model(), F = fx();
@@ -430,6 +431,7 @@
   document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.ig; if (k) { window.IngAct(S, k, e.target.value); render(); } });
   document.addEventListener('input', function (e) { if (e.target.id === 'askq') S.draft = e.target.value; });
   document.addEventListener('submit', function (e) {
+    if (e.target.dataset && e.target.dataset.form) { e.preventDefault(); window.IngSubmit(e.target, { S: S, render: render, load: load }); return; }
     if (e.target.id !== 'askf') return; e.preventDefault();
     var q = S.draft.trim(); if (!q) return;
     S.answer = answer(q); render();
