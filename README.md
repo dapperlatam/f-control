@@ -2,11 +2,11 @@
 
 Sitio web que lee el **Maestro financiero Dapper** (Google Sheets) y lo muestra. Los archivos de Google siguen siendo la fuente de la verdad: si cambias algo allá, el sitio lo refleja (se actualiza solo cada 30 segundos o con el botón Actualizar).
 
-Etapa actual: pantalla **Resumen** conectada. Gastos e Ingresos vienen después.
+Etapa actual: pantalla **Resumen** con el diseño nuevo (preguntas, filtro por periodo, cuatro cifras, ARR por persona), conectada a los Sheets. Gastos e Ingresos vienen después, con la misma línea de diseño.
 
 ## Cómo está armado
 
-- `public/`: lo que ve el navegador (HTML, estilos, `app.js`).
+- `public/`: lo que ve el navegador (HTML, estilos, `app.js`, tipografía Outfit en `fonts/`, logos `logo.png` y `logo-dark.png`).
 - `api/data.js`: lee el Maestro con la cuenta de servicio y devuelve los datos ya ordenados.
 - `api/login.js`: acceso temporal con una clave compartida (luego se cambia por inicio de sesión con Google).
 - `data/sample.json`: datos de ejemplo para probar sin Google.

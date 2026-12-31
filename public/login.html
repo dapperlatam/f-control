@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dapper | Acceso</title>
+<link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/styles.css">
+<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'light')}catch(e){}</script></head>
+<body><div class="login">
+<form id="f">
+<img class="lt" src="/logo.png" alt="Dapper"><img class="dk" src="/logo-dark.png" alt="Dapper">
+<h2>Sitio financiero</h2>
+<label>Clave de acceso<input id="pw" type="password" autocomplete="current-password"></label>
+<div id="err" class="err" role="alert"></div>
+<button class="go">Entrar</button>
+</form></div>
+<script>
+document.getElementById('f').addEventListener('submit',async function(e){e.preventDefault();
+ var r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});
+ if(r.ok){location.href='/';}else{document.getElementById('err').textContent='Clave incorrecta.';}});
+</script></body></html>
