@@ -353,7 +353,7 @@
   function shell(inner) {
     var t = T[S.lang], closed = S.nav === 'closed', nav = t.nav, es_ = S.lang === 'es';
     var cur = window.IngSub ? window.IngSub(S) : 'res';
-    var subs = [['res', es_ ? 'Resumen' : 'Overview'], ['cier', es_ ? 'Cierres' : 'Closed deals'], ['neg', es_ ? 'Negociación' : 'Negotiation'], ['fac', es_ ? 'Facturación' : 'Invoicing', 1], ['esc', es_ ? 'Escenarios' : 'Scenarios', 1]];
+    var subs = [['res', es_ ? 'Resumen' : 'Overview'], ['cier', es_ ? 'Cierres' : 'Closed deals'], ['neg', es_ ? 'Negociación' : 'Negotiation'], ['fac', es_ ? 'Facturación' : 'Invoicing'], ['esc', es_ ? 'Escenarios' : 'Scenarios', 1]];
     var ic = {
       home: '<path d="M3 12l9-8 9 8M5 10v10h14V10"></path>',
       inc: '<path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"></path>',

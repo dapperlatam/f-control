@@ -268,3 +268,17 @@ td.act { white-space: nowrap; text-align: right; }
 .mb .err { margin-right: auto; color: var(--bad); font-size: 14px; }
 @media (max-width: 640px) { .fg { grid-template-columns: minmax(0, 1fr); } }
 .card td.act, .card td.act:last-child:not(.r) { white-space: nowrap; }
+
+/* Facturación: estados. Rojo = riesgo, amarillo = revisar, verde = ok */
+.bd.late { background: var(--bad); color: var(--oa); }
+.bd.pend { background: #f0d58a; color: #3a2d05; }
+.bd.inv { background: var(--sf); color: var(--tx); border: 1px solid var(--ln); }
+.bd.paid { background: var(--ok); color: var(--oa); }
+.bd.test { background: transparent; color: var(--mu); border: 1px dashed var(--mu); margin-left: 6px; font-size: 11px; }
+.kv.rd { color: var(--bad); }
+.mu.sm { font-size: 12px; margin-top: 2px; }
+.sl input[type=search] { height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ln); background: var(--card); color: var(--tx); font-size: 14px; font-family: inherit; min-width: 200px; }
+.fgrp { display: flex; flex-direction: column; gap: 12px; }
+.fgrp > * { margin: 0 !important; }
+.tfac td:first-child, .tfac th:first-child { min-width: 250px; }
+.tfac td:nth-child(8) { min-width: 200px; }

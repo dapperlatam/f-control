@@ -71,14 +71,49 @@
     }
   };
 
-  function ig(S) { if (!S.ig) S.ig = { sub: 'res', g: 'a', idx: null, year: null, tipo: 'all', ctipo: 'all', cpae: 'all', reg: 'all', com: 'all', pae: 'all', est: 'act', q: '', cty: 'all', pc: 0, pk: 0, pn: 0 }; return S.ig; }
+
+  // Textos de la sub-pestaña Facturación
+  var LF = {
+    es: {
+      sub: 'Facturas esperadas por mes, con su estado. El estado Retrasado se calcula solo por fecha.',
+      qEsp: '¿Cuánto esperamos facturar este mes?', qFact: '¿Cuánto ya se facturó?', qPag: '¿Cuánto ya se pagó?', qRet: '¿Cuánto está retrasado?',
+      nEsp: 'Facturas esperadas', nFact: 'Facturado del mes', nPag: 'Pagado del mes', nRet: 'Retrasado en todos los meses',
+      tEsp: 'Suma de las facturas cuya fecha estimada cae en el mes elegido, sin importar su estado. Ejemplo: si hay 3 facturas estimadas para enero, aquí se suman las 3.',
+      tFact: 'Parte de lo esperado del mes que ya tiene factura enviada (estado Facturada o Pagada). Ejemplo: de 3 facturas de enero, si 2 ya se enviaron, se suman esas 2.',
+      tPag: 'Parte de lo esperado del mes que ya fue pagada por el cliente. Ejemplo: de 3 facturas de enero, si 1 ya se pagó, se suma esa 1.',
+      tRet: 'Facturas que pasaron su fecha sin facturarse, o facturadas cuyo pago esperado ya pasó, en cualquier mes. Se calcula solo con la fecha de hoy.',
+      client: 'Cliente', est: 'Fecha estimada', val: 'Valor', state: 'Estado', fInv: 'Factura', fDue: 'Pago esperado', fPaid: 'Pago', comm: 'Comentario',
+      sPend: 'Pendiente de factura', sInv: 'Facturada', sPaid: 'Pagada', sLate: 'Retrasado', lateInv: 'Factura atrasada', latePay: 'Pago atrasado',
+      fState: 'Estado', fAll: 'Todos', fLateAll: 'Retrasado (todos los meses)', search: 'Buscar cliente',
+      none: 'No hay facturas esperadas en este mes con estos filtros.', noTab: 'Todavía no existe la pestaña Facturación en el archivo de ingresos.',
+      test: 'PRUEBA', testNote: 'Las filas marcadas PRUEBA son ejemplos para probar esta sección. Se borran a mano del Sheet.',
+      total: 'Total', newB: '+ Nueva factura', edit: 'Editar', mIn: 'de', nInv: function (n) { return n + (n === 1 ? ' factura' : ' facturas'); }
+    },
+    en: {
+      sub: 'Expected invoices by month, with their status. Late is worked out automatically from the dates.',
+      qEsp: 'How much do we expect to invoice this month?', qFact: 'How much has been invoiced?', qPag: 'How much has been paid?', qRet: 'How much is late?',
+      nEsp: 'Expected invoices', nFact: 'Invoiced this month', nPag: 'Paid this month', nRet: 'Late across all months',
+      tEsp: 'Sum of the invoices whose estimated date falls in the chosen month, whatever their status. Example: 3 invoices estimated for January add up here.',
+      tFact: 'Part of the month\'s expected amount that already has an invoice sent (Invoiced or Paid). Example: if 2 of 3 January invoices went out, those 2 add up.',
+      tPag: 'Part of the month\'s expected amount the client has already paid. Example: if 1 of 3 January invoices is paid, that 1 adds up.',
+      tRet: 'Invoices past their date without being invoiced, or invoiced ones whose expected payment date has passed, in any month. Uses today\'s date.',
+      client: 'Client', est: 'Estimated date', val: 'Value', state: 'Status', fInv: 'Invoice', fDue: 'Expected payment', fPaid: 'Payment', comm: 'Comment',
+      sPend: 'Invoice pending', sInv: 'Invoiced', sPaid: 'Paid', sLate: 'Late', lateInv: 'Invoice overdue', latePay: 'Payment overdue',
+      fState: 'Status', fAll: 'All', fLateAll: 'Late (all months)', search: 'Search client',
+      none: 'No expected invoices this month with these filters.', noTab: 'The Facturación tab does not exist yet in the revenue file.',
+      test: 'TEST', testNote: 'Rows marked TEST are examples to try this section. Delete them by hand in the Sheet.',
+      total: 'Total', newB: '+ New invoice', edit: 'Edit', mIn: 'of', nInv: function (n) { return n + (n === 1 ? ' invoice' : ' invoices'); }
+    }
+  };
+
+  function ig(S) { if (!S.ig) S.ig = { sub: 'res', g: 'a', idx: null, year: null, tipo: 'all', ctipo: 'all', cpae: 'all', reg: 'all', com: 'all', pae: 'all', est: 'act', q: '', cty: 'all', pc: 0, pk: 0, pn: 0, pf: 0, fmn: null, fs: 'all', fq: '' }; return S.ig; }
   window.IngSub = function (S) { return ig(S).sub; };
   window.IngAct = function (S, k, v) {
     var o = ig(S);
-    if (k === 'pc' || k === 'pk' || k === 'pn') { o[k] = +v; return; }
+    if (k === 'pc' || k === 'pk' || k === 'pn' || k === 'pf') { o[k] = +v; return; }
     if (k === 'modal') { var mm = String(v || '').split(':'); o.modal = v ? { t: mm[0], row: mm[1] ? +mm[1] : 0 } : null; return; }
-    if (k === 'g') { o.g = v; o.idx = null; } else if (k === 'idx' || k === 'year') o[k] = +v; else o[k] = v;
-    o.pc = 0; o.pk = 0; o.pn = 0;
+    if (k === 'g') { o.g = v; o.idx = null; } else if (k === 'idx' || k === 'year' || k === 'fmn') o[k] = +v; else o[k] = v;
+    o.pc = 0; o.pk = 0; o.pn = 0; o.pf = 0;
   };
 
   // Envío de formularios de edición (login de edición, nueva cuenta, editar, perdido, cerrado)
@@ -89,6 +124,8 @@
     if (btn) btn.disabled = true; if (err) err.textContent = '';
     var url = '/api/negociacion', body;
     if (kind === 'login') { url = '/api/edit-login'; body = { password: fd.password }; }
+    else if (kind === 'fnew') { url = '/api/facturacion'; body = { action: 'create', data: fd }; }
+    else if (kind === 'fedit') { url = '/api/facturacion'; body = { action: 'update', row: +form.dataset.row, expected: form.dataset.exp, data: fd }; }
     else if (kind === 'new') body = { action: 'create', data: fd };
     else body = { action: { edit: 'update', lost: 'lost', close: 'close' }[kind], row: +form.dataset.row, expected: form.dataset.exp, data: fd };
     fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -111,6 +148,7 @@
     D.I.forEach(function (r) { ys[r[0]] = 1; });
     (D.C || []).forEach(function (x) { [x.firma, x.inicio].forEach(function (d) { if (d) ys[+d.slice(0, 4)] = 1; }); });
     (D.deals || []).forEach(function (x) { [x.inicio, x.cierre].forEach(function (d) { if (d) ys[+d.slice(0, 4)] = 1; }); });
+    (D.FA || []).forEach(function (x) { if (x.fechaEst) ys[+x.fechaEst.slice(0, 4)] = 1; });
     var y0 = Math.min.apply(null, Object.keys(ys).map(Number)), yl = []; for (var yy = y0; yy <= asY; yy++) yl.push(yy);
     Object.keys(ys).map(Number).forEach(function (y) { if (yl.indexOf(y) < 0) yl.push(y); }); yl.sort();
     if (o.year === null || yl.indexOf(o.year) < 0) o.year = asY;
@@ -130,7 +168,7 @@
     var yc = '<div class="chips">' + yl.map(function (y) { return chip(y, y === Y, 'year', y); }).join('') + '</div>';
     var perBar = '<div class="per ip"><div class="seg">' + gr + '</div>' + yc + '<div class="chips">' + opts.join('') + '</div></div>';
 
-    var kpi = function (q, v, s, tp, side, dim_) { return '<div class="kc"><div class="kb st"><span class="kq">' + q + '</span><span class="kv' + (dim_ ? ' dm' : '') + '">' + v + '</span><span class="ks">' + esc(s) + '</span></div><span class="kt">' + c.tip(tp, side) + '</span></div>'; };
+    var kpi = function (q, v, s, tp, side, dim_) { return '<div class="kc"><div class="kb st"><span class="kq">' + q + '</span><span class="kv' + (dim_ ? ' ' + (dim_ === true ? 'dm' : dim_) : '') + '">' + v + '</span><span class="ks">' + esc(s) + '</span></div><span class="kt">' + c.tip(tp, side) + '</span></div>'; };
     var money = function (cc) { return F.money(cc); };
     var toCop = function (amt, cur) { return cur === 'USD' ? amt * TR : amt; };
     var exact = function (amt, cur) { return (cur === 'USD' ? 'US$ ' : 'COP ') + nf(Math.round(amt), 0); };
@@ -263,6 +301,56 @@
       var anyV = openM.some(function (v) { return v; }) || lostM.some(function (v) { return v; });
       h += '<div class="card"><div class="lh"><div><h2>' + t.line + ' ' + Y + '</h2><div class="sub">' + t.lineSub + '</div></div>' + yc + '</div><div class="leg2"><span><i style="background:var(--ac)"></i>' + t.open + '</span><span><i style="background:var(--bad)"></i>' + t.lostM + '</span></div>' + (anyV ? sv + '</svg>' : '<div class="empty">' + t.noDates + '</div>') + (nd ? '<div class="pnote">' + t.noDate(nd) + '</div>' : '') + '</div>';
     }
+
+    /* ---------- Facturación ---------- */
+    if (o.sub === 'fac') {
+      var tf = LF[S.lang], FA = D.FA, edF = D.canEdit;
+      h += '<div class="sub" style="margin:-4px 0 14px">' + tf.sub + '</div>';
+      if (!FA) { h += '<div class="card"><div class="empty">' + tf.noTab + '</div></div>'; return h; }
+      if (o.fmn === null || o.fmn === undefined) o.fmn = asM - 1;
+      var Mi = o.fmn, inM = function (x) { return x.fechaEst && x.fechaEst.slice(0, 4) === String(Y) && +x.fechaEst.slice(5, 7) - 1 === Mi; };
+      var stOf = function (x) {
+        if (x.estado === 'Pagada') return { k: 'paid', l: tf.sPaid };
+        if (x.estado === 'Facturada') return x.fEspPago && x.fEspPago < D.asOf ? { k: 'late', l: tf.sLate, why: tf.latePay } : { k: 'inv', l: tf.sInv };
+        return x.fechaEst && x.fechaEst < D.asOf ? { k: 'late', l: tf.sLate, why: tf.lateInv } : { k: 'pend', l: tf.sPend };
+      };
+      var withSt = FA.map(function (x) { return { x: x, st: stOf(x), cop: toCop(x.valor, x.moneda) }; });
+      var mRows = withSt.filter(function (r) { return inM(r.x); });
+      var sum = function (arr) { return arr.reduce(function (a, r) { return a + r.cop; }, 0); };
+      var rFact = mRows.filter(function (r) { return r.x.estado !== 'Pendiente de factura'; }), rPag = mRows.filter(function (r) { return r.x.estado === 'Pagada'; });
+      var rLate = withSt.filter(function (r) { return r.st.k === 'late'; });
+      var mLbl = ML_[Mi] + ' ' + (es ? 'de ' : '') + Y;
+      h += '<div class="kpis">' + kpi(tf.qEsp, money(sum(mRows)), tf.nEsp + ' · ' + mLbl + ' · ' + tf.nInv(mRows.length), tf.tEsp, 'l') +
+        kpi(tf.qFact, money(sum(rFact)), tf.nFact + ' · ' + tf.nInv(rFact.length), tf.tFact, 'l') +
+        kpi(tf.qPag, money(sum(rPag)), tf.nPag + ' · ' + tf.nInv(rPag.length), tf.tPag, 'r') +
+        kpi(tf.qRet, money(sum(rLate)), tf.nRet + ' · ' + tf.nInv(rLate.length), tf.tRet, 'r', rLate.length ? 'rd' : false) + '</div>';
+      // Filtros: año, mes, estado y búsqueda
+      var yearsF = '<div class="chips">' + yl.map(function (y) { return chip(y, y === Y, 'year', y); }).join('') + '</div>';
+      var monthsF = '<div class="chips">' + MN.map(function (m, i) { return chip(m, i === Mi, 'fmn', i); }).join('') + '</div>';
+      h += '<div class="fgrp"><div class="per ip">' + yearsF + monthsF + '</div>';
+      var stOpts = [['all', tf.fAll], ['Pendiente de factura', tf.sPend], ['Facturada', tf.sInv], ['Pagada', tf.sPaid], ['late', tf.fLateAll]];
+      h += '<div class="fl"><label class="sl"><span>' + tf.fState + '</span><select data-ig="fs">' + stOpts.map(function (x) { return '<option value="' + x[0] + '"' + (o.fs === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="sl"><span>' + tf.search + '</span><input type="search" data-ig="fq" value="' + esc(o.fq || '') + '" placeholder="' + esc(tf.search) + '"></label></div>';
+      var tbarF = '';
+      if (D.editOn) tbarF = '<div class="tbar">' + (o.flash ? '<span class="ok">' + esc(o.flash) + '</span>' : '') + (edF ? '<button class="btn pr" data-a="ig" data-k="modal" data-v="fnew">' + tf.newB + '</button><button class="btn" data-a="editoff">' + (es ? 'Salir de edición' : 'Exit editing') + '</button>' : '<button class="btn" data-a="ig" data-k="modal" data-v="login">' + (es ? 'Editar' : 'Edit') + '</button>') + '</div>';
+      h += tbarF;
+      var q = String(o.fq || '').trim().toLowerCase();
+      var list = withSt.filter(function (r) {
+        if (o.fs === 'late') { if (r.st.k !== 'late') return false; }
+        else { if (!inM(r.x)) return false; if (o.fs !== 'all' && r.x.estado !== o.fs) return false; }
+        return !q || r.x.cliente.toLowerCase().indexOf(q) >= 0;
+      }).sort(function (a, b) { return (a.x.fechaEst || '').localeCompare(b.x.fechaEst || '') || a.x.cliente.localeCompare(b.x.cliente); });
+      if (o.pf * PS >= list.length) o.pf = 0;
+      var pgF = list.slice(o.pf * PS, o.pf * PS + PS);
+      var rowsF = pgF.map(function (r) {
+        var x = r.x;
+        return '<tr><td>' + esc(x.cliente) + (x.prueba ? ' <span class="bd test">' + tf.test + '</span>' : '') + '</td><td>' + fmtD(x.fechaEst) + '</td><td class="r">' + exact(x.valor, x.moneda) + '</td><td><span class="bd ' + r.st.k + '">' + r.st.l + '</span>' + (r.st.why ? '<div class="mu sm">' + r.st.why + '</div>' : '') + '</td><td>' + fmtD(x.fFactura) + '</td><td>' + fmtD(x.fEspPago) + '</td><td>' + fmtD(x.fPago) + '</td><td>' + esc(x.comentario || '') + '</td>' +
+          (edF ? '<td class="act"><button class="mini" data-a="ig" data-k="modal" data-v="fedit:' + x.row + '">' + tf.edit + '</button></td>' : '') + '</tr>';
+      }).join('');
+      if (list.some(function (r) { return r.x.prueba; })) h += '<div class="pnote">' + tf.testNote + '</div>';
+      h += '</div>';
+      h += '<div class="card">' + (list.length ? '<div class="tw"><table class="tfac"><thead><tr><th>' + tf.client + '</th><th>' + tf.est + '</th><th class="r">' + tf.val + '</th><th>' + tf.state + '</th><th>' + tf.fInv + '</th><th>' + tf.fDue + '</th><th>' + tf.fPaid + '</th><th>' + tf.comm + '</th>' + (edF ? '<th></th>' : '') + '</tr></thead><tbody>' + rowsF + '<tr class="tot"><td>' + tf.total + ' (' + list.length + ')</td><td></td><td class="r">' + F.big(sum(list)) + '</td><td colspan="' + (5 + (edF ? 1 : 0)) + '"></td></tr></tbody></table></div>' + pager(list.length, o.pf, 'pf') : '<div class="empty">' + tf.none + '</div>') + '</div>';
+    }
     return h + modalHtml(c, o, deals, TR);
   };
 
@@ -286,6 +374,22 @@
         sl('PAE', 'pae', paeO, deal.pae || '') + f(es ? 'Valor sin PAE (US$, opcional)' : 'Value without PAE (US$, optional)', 'sinPae', 'number', deal.sinPae || '', 'min="0" step="any"') +
         f(es ? 'Inicio de la negociación' : 'Negotiation start', 'inicio', 'date', deal.inicio || '') + '<label class="fd wide"><span>' + (es ? 'Comentarios' : 'Comments') + '</span><textarea name="comentarios" rows="2" maxlength="500">' + esc(deal.comentarios || '') + '</textarea></label>';
     };
+
+    if (m.t === 'fnew' || m.t === 'fedit') {
+      var tf2 = LF[S.lang], fx = ((D.FA || []).filter(function (x) { return x.row === m.row; })[0]) || {};
+      var Yy = o.year, Mm = o.fmn === null || o.fmn === undefined ? 0 : o.fmn, dflt = (Yy === +D.asOf.slice(0, 4) && Mm === +D.asOf.slice(5, 7) - 1) ? D.asOf : iso(Yy, Mm + 1, 1);
+      var cl = {}; (D.C || []).forEach(function (x) { cl[x.cliente] = 1; }); (D.FA || []).forEach(function (x) { if (!x.prueba) cl[x.cliente] = 1; });
+      var dlc = '<datalist id="dl-cli">' + Object.keys(cl).sort().map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist>';
+      var isN = m.t === 'fnew';
+      title = isN ? tf2.newB.replace('+ ', '') : (es ? 'Editar factura: ' : 'Edit invoice: ') + esc(fx.cliente || '');
+      body = '<p class="mu">' + (es ? 'Si eliges Facturada pon la fecha de factura; si eliges Pagada, también la fecha de pago.' : 'If you choose Invoiced add the invoice date; if you choose Paid, add the payment date too.') + '</p><div class="fg">' +
+        f(tf2.client, 'cliente', 'text', fx.cliente, 'required maxlength="120" list="dl-cli"') + f(es ? 'Fecha estimada de factura' : 'Estimated invoice date', 'fechaEst', 'date', isN ? dflt : fx.fechaEst, 'required') +
+        f(tf2.val, 'valor', 'number', fx.valor || '', 'min="0" step="any" required') + sl(es ? 'Moneda' : 'Currency', 'moneda', [['COP'], ['USD']], fx.moneda || 'COP') +
+        sl(tf2.state, 'estado', [['Pendiente de factura', tf2.sPend], ['Facturada', tf2.sInv], ['Pagada', tf2.sPaid]], fx.estado || 'Pendiente de factura') +
+        f(es ? 'Fecha de factura' : 'Invoice date', 'fFactura', 'date', fx.fFactura || '') + f(tf2.fDue, 'fEspPago', 'date', fx.fEspPago || '') + f(es ? 'Fecha de pago' : 'Payment date', 'fPago', 'date', fx.fPago || '') +
+        '<label class="fd wide"><span>' + tf2.comm + '</span><textarea name="comentario" rows="2" maxlength="500">' + esc(fx.comentario || '') + '</textarea></label></div>' + dlc;
+      attrs = isN ? 'data-form="fnew"' : 'data-form="fedit" data-row="' + m.row + '" data-exp="' + esc(fx.cliente || '') + '"';
+    } else
     if (m.t === 'login') {
       title = es ? 'Clave de edición' : 'Editing password';
       body = '<p class="mu">' + (es ? 'Escribe la clave de edición para crear y cambiar cuentas.' : 'Enter the editing password to create and change accounts.') + '</p>' + f(es ? 'Clave' : 'Password', 'password', 'password', '', 'required autocomplete="off"');
