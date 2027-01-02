@@ -64,6 +64,22 @@ function parseNegociacion(rows) {
   }; });
 }
 
+// 'Facturación'!A6:J -> facturas esperadas con su estado guardado (Pendiente de factura / Facturada / Pagada).
+// "Retrasado" no se guarda: lo calcula el sitio por fecha. La fila real del Sheet es index+6.
+function parseFacturacion(rows) {
+  const EST = ['Pendiente de factura', 'Facturada', 'Pagada'];
+  return rows.map((r, i) => ({ r, row: i + 6 })).filter((x) => x.r[0] && String(x.r[0]).trim()).map((x) => {
+    const r = x.r, est = String(r[4] || '').trim();
+    return {
+      row: x.row, cliente: String(r[0]).trim(), fechaEst: isoDate(r[1]), valor: num(r[2]),
+      moneda: String(r[3] || 'COP').trim().toUpperCase() === 'USD' ? 'USD' : 'COP',
+      estado: EST.includes(est) ? est : 'Pendiente de factura',
+      fFactura: isoDate(r[5]), fEspPago: isoDate(r[6]), fPago: isoDate(r[7]), comentario: r[8] || '',
+      prueba: /prueba/i.test(String(r[9] || '')) || /^prueba\b/i.test(String(r[0])),
+    };
+  });
+}
+
 // Contratos!A6:V -> contratos. El nombre se limpia ("Coca Cola Renovación # 2" -> "Coca Cola", renovación 2);
 // el monto total lo calcula el sitio (valor mensual por meses).
 function parseContratos(rows) {
@@ -96,4 +112,4 @@ function parseEquipo(rows) {
   return { keys, all, sel };
 }
 
-module.exports = { parseGastos, parseIngresos, parseNegociacion, parseContratos, trmFrom, num, parseEquipo };
+module.exports = { parseGastos, parseIngresos, parseNegociacion, parseContratos, parseFacturacion, trmFrom, num, parseEquipo };
