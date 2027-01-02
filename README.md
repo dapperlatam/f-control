@@ -48,3 +48,27 @@ Abre http://localhost:3000
 - La cuenta de servicio debe ser **Editor** del archivo Ingresos_Dapper (el Maestro y los demás siguen en solo lectura).
 - Desde Negociación: nueva cuenta, editar, pasar a perdido (con motivo) y pasar a cerrado (crea la fila en Contratos con sus fórmulas).
 - Antes de escribir se verifica que la cuenta siga en la misma fila del Sheet.
+
+
+## Ingresos: Facturación
+
+Sub-pestaña **Facturación** del menú Ingresos. Lee la pestaña `Facturación` de Ingresos_Dapper (fila de encabezado 5, datos desde la fila 6):
+
+| Columna | Contenido |
+|---|---|
+| A Cliente | nombre del cliente |
+| B Fecha estimada de factura | define en qué mes sale la factura |
+| C Valor, D Moneda | valor de la factura en COP o USD (el USD se convierte con la TRM del sitio) |
+| E Estado | Pendiente de factura, Facturada o Pagada |
+| F Fecha de factura, G Fecha esperada de pago, H Fecha de pago | fechas reales o esperadas |
+| I Comentario | texto libre |
+| J Registro de prueba | `PRUEBA` marca un ejemplo (se ve con etiqueta punteada en el sitio) |
+
+**Retrasado no se guarda en el Sheet, lo calcula el sitio con la fecha de hoy (hora de Colombia):**
+- Pendiente de factura con fecha estimada anterior a hoy: *Factura atrasada*.
+- Facturada con fecha esperada de pago anterior a hoy: *Pago atrasado*.
+- Pagada nunca se marca como retrasada.
+
+**Edición** (botón Editar, misma clave de edición que Negociación): `+ Nueva factura` y `Editar` por fila. Escribe solo en la pestaña `Facturación` (`api/facturacion.js`). Antes de escribir verifica que el cliente siga en esa fila. Pide fecha de factura para Facturada y fecha de pago para Pagada.
+
+**Registros de prueba:** las filas con `PRUEBA` en la columna J son ejemplos. Se borran a mano del Sheet cuando ya no se necesiten. Los indicadores de facturado, recaudado y por cobrar del Resumen todavía no leen esta pestaña.
