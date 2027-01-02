@@ -242,11 +242,13 @@
       }).join('');
       h += '<div class="card"><div class="tw">' + (shown.length ? '<table><thead><tr><th>' + t.account + '</th><th>' + t.type + '</th><th>' + t.region + '</th><th>' + t.seller + '</th><th>' + t.pae + '</th><th class="r">' + t.proposed + '</th><th class="r">' + t.altPae + '</th><th class="r">' + t.mths + '</th><th>' + t.startN + '</th>' + (isAct ? '' : '<th>' + t.endN + '</th><th>' + t.comments + '</th>') + (ed ? '<th></th>' : '') + '</tr></thead><tbody>' + rowsN + '<tr class="tot"><td>' + t.total + ' (' + shown.length + ')</td><td></td><td></td><td></td><td></td><td class="r">US$ ' + nf(sumV / TR, 0) + '</td><td colspan="' + ((isAct ? 3 : 5) + (ed ? 1 : 0)) + '"></td></tr></tbody></table>' : '<div class="empty">' + (isAct ? t.noneNeg : t.noneLost) + '</div>') + '</div>' + pager(shown.length, o.pn, 'pn') + '</div>';
       // Línea de tiempo del año (según los filtros de tipo, región, comercial y PAE)
-      var nd = 0, openM = Array(12).fill(0), lostM = Array(12).fill(0);
+      var nd = 0, openM = Array(12).fill(0), lostM = Array(12).fill(0), now0 = new Date(), tdy = iso(now0.getFullYear(), now0.getMonth() + 1, now0.getDate());
       deals.filter(okF).forEach(function (d) {
         if (!d.inicio) { nd++; return; }
         for (var m = 0; m < 12; m++) {
+          if (iso(Y, m + 1, 1) > tdy) break; // meses futuros: sin datos
           var end = iso(Y, m + 1, dim(Y, m + 1));
+          if (end > tdy) end = tdy; // mes en curso: se mide hasta hoy
           if (d.inicio <= end && (!d.cierre || d.cierre > end)) openM[m]++;
         }
         if (d.estado === 'Perdido' && d.cierre && +d.cierre.slice(0, 4) === Y) lostM[+d.cierre.slice(5, 7) - 1]++;
